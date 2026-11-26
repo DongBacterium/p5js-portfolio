@@ -35,7 +35,7 @@ const C = {
   sea: '#cfe0ff', north: '#e4dfec', dim: '#ebe7f1',
   pin: '#ff3b6b', hi: '#ff4f9a', yellow: '#ffd166',
 };
-const FONT = 'Jua';
+const FONT = 'Jua,sans-serif';   // p5는 공백이 있는 이름을 따옴표로 감싸므로 공백 없이 쓴다
 
 // 연출 타이밍 (ms)
 const T_AIM = 1100, T_FLY = 700, T_IMPACT = 420, T_ZOOM = 1100, T_OUT = 700;
@@ -54,7 +54,8 @@ let baseCanvas, baseCtx, baseDirty = true;
 let linkEl, linkBox = '';
 let stars = [];
 let lastPress = 0;
-const EMBED = window.self !== window.top;   // 포트폴리오 미리보기 iframe 안인지
+const DEMO = new URLSearchParams(location.search).has('demo');   // 포트폴리오 미리보기 (?demo) 에서는 자동으로 던진다
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let demoAt = 1200;
 
 // ───────────────────────── 데이터 디코딩 ─────────────────────────
@@ -254,7 +255,7 @@ function computeLayout() {
   W = width; H = height;
   const landscape = W >= H * 1.1;
   const u = constrain(landscape ? Math.min(W / 640, H / 420) : Math.min(W / 400, H / 720), 0.8, 1.3);
-  const g = Math.round(14 * u), sh = Math.round(6 * u);
+  const g = Math.max(16, Math.round(14 * u)), sh = Math.round(6 * u);
   let map, panel;
   if (landscape) {
     const pw = constrain(Math.round(W * 0.42), 248, Math.round(340 * u));
@@ -315,8 +316,18 @@ const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
 const easeOutBack = t => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
 
 // ───────────────────────── p5 ─────────────────────────
+// 캔버스는 #stage 요소 크기를 따른다 (없으면 창 전체)
+function stageSize() {
+  const st = document.getElementById('stage');
+  if (st && st.clientWidth > 0 && st.clientHeight > 0) return [st.clientWidth, st.clientHeight];
+  return [windowWidth, windowHeight];
+}
+
 function setup() {
-  createCanvas(windowWidth, windowHeight);
+  const [sw, sh] = stageSize();
+  const cnv = createCanvas(sw, sh);
+  const stage = document.getElementById('stage');
+  if (stage) cnv.parent(stage);
   world = loadWorld();
   computeLayout();
   view = { ...OV };
@@ -326,13 +337,14 @@ function setup() {
   linkEl = createA('#', '카카오맵에서 보기 ↗', '_blank');
   linkEl.addClass('map-link');
   linkEl.attribute('rel', 'noopener');
+  if (stage) linkEl.parent(stage);   // 캔버스와 같은 기준점에서 위치를 잡는다
   linkEl.hide();
 
-  if (document.fonts) document.fonts.load(`16px ${FONT}`).then(() => { baseDirty = true; });
+  if (document.fonts) document.fonts.load("16px Jua").then(() => { baseDirty = true; });
 }
 
 function windowResized() {
-  resizeCanvas(windowWidth, windowHeight);
+  resizeCanvas(...stageSize());
   computeLayout();
   viewAnim = null;
   view = shot && shot.phase === 'result' ? zoomViewFor(shot.t) : { ...OV };
@@ -352,7 +364,7 @@ function draw() {
   buttons = [];
   updateView();
   updateShot();
-  if (EMBED) demoLoop();
+  if (DEMO) demoLoop();
 
   drawBackground();
   if (baseDirty) { renderBase(baseCtx); baseDirty = false; }
@@ -378,7 +390,7 @@ function drawBackground() {
   noStroke();
   const t = millis() / 1000;
   for (const s of stars) {
-    fill(255, 255, 255, 90 + 120 * (0.5 + 0.5 * Math.sin(t * 1.6 + s.p)));
+    fill(255, 255, 255, REDUCED ? 150 : 90 + 120 * (0.5 + 0.5 * Math.sin(t * 1.6 + s.p)));
     circle(s.x * W, s.y * H, s.r * 2);
   }
 }
@@ -466,7 +478,7 @@ function renderBase(ctx) {
   };
   const label = (txt, X, Y, size, color, halo, force) => {
     const [sx, sy] = toScreen(X, Y);
-    ctx.font = `${size}px ${FONT}, sans-serif`;
+    ctx.font = `${size}px ${FONT}`;
     const w = ctx.measureText(txt).width;
     if (!fits(sx - w / 2 - 2, sy - size / 2 - 1, w + 4, size + 2) && !force) return;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -490,7 +502,7 @@ function renderBase(ctx) {
   const zoomed = s > OV.s * 1.8;
   if (zoomed) {
     const fs = Math.round(constrain(11 * u * Math.sqrt(s / (OV.s * 3)), 10 * u, 14 * u));
-    ctx.font = `${fs}px ${FONT}, sans-serif`;
+    ctx.font = `${fs}px ${FONT}`;
     for (const sg of world.sgg) {
       if (shot && shot.t && sg === shot.t.sgg && shot.phase === 'result') continue;
       const name = sg.name;
@@ -501,7 +513,7 @@ function renderBase(ctx) {
   }
   // 시도 라벨: 도 단위를 먼저, 광역시는 확대했을 때만
   const sfs = Math.round((zoomed ? 13 : 11) * u);
-  ctx.font = `${sfs}px ${FONT}, sans-serif`;
+  ctx.font = `${sfs}px ${FONT}`;
   const sidoOrder = [...world.sido].sort((a, b) => METRO.has(a.short) - METRO.has(b.short));
   for (const sd of sidoOrder) {
     const metro = METRO.has(sd.short) || sd.short === '세종';
@@ -593,7 +605,7 @@ function updateShot() {
 }
 
 function shakeOffset() {
-  if (!shot || !shot.impactAt) return 0;
+  if (!shot || !shot.impactAt || REDUCED) return 0;
   const k = (millis() - shot.impactAt) / 1000;
   if (k > 0.5) return 0;
   return 4 * L.u * Math.exp(-k * 9) * Math.sin(k * 70);
