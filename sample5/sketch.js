@@ -328,6 +328,7 @@ function setup() {
   const cnv = createCanvas(sw, sh);
   const stage = document.getElementById('stage');
   if (stage) cnv.parent(stage);
+  cnv.elt.addEventListener('pointerdown', onPointerDown);
   world = loadWorld();
   computeLayout();
   view = { ...OV };
@@ -1049,20 +1050,31 @@ function layoutResult(x, y, w, f, t, info, title, lat, lon, sd, since, measure) 
 }
 
 // ───────────────────────── 입력 ─────────────────────────
-function hit(x, y, w, h) {
-  return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+function hit(x, y, w, h, px = mouseX, py = mouseY) {
+  return px >= x && px <= x + w && py >= y && py <= y + h;
 }
 
-function mousePressed(event) {
-  if (event && linkEl && event.target === linkEl.elt) return;   // 링크는 브라우저가 처리
-  const now = millis();
-  if (now - lastPress < 280) return false;
+// 탭·클릭은 캔버스의 pointerdown 으로 직접 받는다.
+// (p5 의 mousePressed 는 터치 뒤 브라우저가 흉내 내는 마우스 이벤트에 기대는데,
+//  iPhone(사파리·앱 웹뷰)은 그 이벤트를 보내지 않을 때가 있어 버튼이 안 눌린다)
+function onPointerDown(e) {
+  if (e.button !== undefined && e.button > 0) return;   // 오른쪽 클릭 등은 무시
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (W / r.width);
+  const y = (e.clientY - r.top) * (H / r.height);
+  if (handlePress(x, y)) e.preventDefault();
+}
+
+function handlePress(x, y) {
+  const now = performance.now();
+  if (now - lastPress < 280) return true;
   lastPress = now;
   for (const b of buttons) {
-    if (hit(b.x, b.y, b.w, b.h)) { b.fn(); return false; }
+    if (hit(b.x, b.y, b.w, b.h, x, y)) { b.fn(); return true; }
   }
   const m = L.map;
-  if (hit(m.x, m.y, m.w, m.h) && !isBusy()) { throwMarker(); return false; }
+  if (hit(m.x, m.y, m.w, m.h, x, y) && !isBusy()) { throwMarker(); return true; }
+  return false;
 }
 
 function keyPressed() {

@@ -14,6 +14,11 @@ html, body {
 }
 canvas {
   display: block;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* 결과 화면의 카카오맵 버튼 (캔버스 버튼과 같은 모양) */
