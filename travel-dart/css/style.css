@@ -31,6 +31,8 @@
 html, body { height: 100%; }
 body {
   margin: 0;
+  word-break: keep-all;        /* 한글은 낱말 단위로 줄바꿈 */
+  overflow-wrap: anywhere;
   overflow: hidden;
   background: var(--sea);
   color: var(--ink);
@@ -482,6 +484,8 @@ form .sheet-foot { position: sticky; bottom: calc(-1 * max(20px, env(safe-area-i
 .seg { display: inline-flex; gap: 4px; padding: 4px; border: 2px solid var(--ink); border-radius: 999px; margin: 6px 0 10px; }
 .seg-b { min-height: 38px; padding: 4px 14px; border: 0; border-radius: 999px; background: none; font: 16px/1 var(--display); }
 .seg-b[aria-pressed=true] { background: var(--ink); color: #fff; }
+.switch { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 10px; padding: 6px 12px; border: 2px dashed var(--ink); border-radius: 14px; font-weight: 700; cursor: pointer; }
+.switch input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--pink-btn); }
 .hist { display: grid; gap: 8px; }
 .h-item { display: flex; align-items: center; gap: 6px; border: 2px solid var(--ink); border-radius: 16px; padding: 4px 4px 4px 0; background: var(--paper); }
 .h-item.fav { background: #fff8db; }
@@ -529,6 +533,8 @@ form .sheet-foot { position: sticky; bottom: calc(-1 * max(20px, env(safe-area-i
   z-index: 20;
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
+.toast[popover] { inset: auto; left: 50%; top: calc(var(--top) + 62px); margin: 0; overflow: visible; }
+.toast[popover]::backdrop { display: none; }
 
 /* 포트폴리오 미리보기 */
 .demo .top-actions, .demo .credit, .demo .grab, .demo .float-btn { display: none !important; }

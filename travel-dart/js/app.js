@@ -25,6 +25,7 @@
     origin: '서울',      // 도시 이름 또는 {name:'내 위치', lat, lng}
     range: 'any',
     noFerry: false,
+    noRepeat: false,     // 한 번 나온 시군구는 다시 안 나오게
     history: [],         // {t, lat, lng, title, dong, fav}
     current: null,       // 보여 주는 결과
     currentEntry: null,
@@ -39,10 +40,11 @@
     if (d.origin) S.origin = d.origin;
     if (TD.RANGES.some(r => r.id === d.range)) S.range = d.range;
     S.noFerry = !!d.noFerry;
+    S.noRepeat = !!d.noRepeat;
     if (Array.isArray(d.history)) S.history = d.history.filter(h => h && isFinite(h.lat) && isFinite(h.lng));
   }
   function savePrefs() {
-    store.set(KEY, { v: 1, sido: S.sido ? [...S.sido] : null, origin: S.origin, range: S.range, noFerry: S.noFerry, history: S.history });
+    store.set(KEY, { v: 1, sido: S.sido ? [...S.sido] : null, origin: S.origin, range: S.range, noFerry: S.noFerry, noRepeat: S.noRepeat, history: S.history });
   }
 
   // ───────── 조건 ─────────
@@ -95,7 +97,16 @@
   function doThrow() {
     if (!map || map.busy() || viewName === 'loading') return;
     const o = opts();
-    const list = TD.candidates(world, o);
+    let list = TD.candidates(world, o);
+    if (S.noRepeat && list.length) {
+      const seen = seenSgg();
+      const fresh = list.filter(s => !seen.has(s));
+      if (!fresh.length) {
+        toast('조건 안의 곳이 모두 한 번씩 나왔어요! 조건을 넓히거나 기록 창에서 ‘다시 안 나오게’를 꺼 보세요.', 5000);
+        return;
+      }
+      list = fresh;
+    }
     const r = TD.samplePoint(world, list, o);
     if (!r) {
       toast('조건에 맞는 땅이 없어요. 거리나 지역을 바꿔 볼까요?');
@@ -238,6 +249,18 @@
     return e;
   }
   function entryResult(e) { return TD.locateLatLng(world, e.lat, e.lng); }
+  // 기록에 있는 시군구 (위치 → 시군구 찾기는 한 번만)
+  const sggCache = new Map();
+  function seenSgg() {
+    const set = new Set();
+    for (const e of S.history) {
+      const k = `${e.lat},${e.lng}`;
+      if (!sggCache.has(k)) { const r = entryResult(e); sggCache.set(k, r ? r.sgg : null); }
+      const g = sggCache.get(k);
+      if (g) set.add(g);
+    }
+    return set;
+  }
   function refreshHistory() {
     const n = S.history.length, c = $('hist-count');
     c.hidden = !n;
@@ -246,7 +269,7 @@
     const favs = S.history.filter(h => h.fav).length;
     const st = $('stats');
     st.hidden = !n;
-    st.textContent = `지금까지 ${n}번 던졌어요${favs ? ` · 찜 ${favs}곳` : ''}`;
+    st.textContent = `지금까지 ${n}번 던졌어요${favs ? ` · 찜 ${favs}곳` : ''}${S.noRepeat ? ' · 나온 곳은 빼고 던져요' : ''}`;
   }
   function dateText(t) {
     const d = new Date(t), now = new Date();
@@ -330,12 +353,21 @@
 
   // ───────── 알림 ─────────
   let toastTimer = 0;
+  // 알림 띄우기. 열린 대화상자보다 위에 보이도록 popover(맨 위 층)를 쓴다.
+  const canPop = typeof HTMLElement.prototype.showPopover === 'function';
   function toast(msg, ms = 2600) {
     const t = $('toast');
     t.textContent = msg;
-    t.classList.add('on');
+    $('live').textContent = msg;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('on'), ms);
+    if (canPop) {
+      try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch (_) { /* 무시 */ }
+      requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('on')));
+    } else t.classList.add('on');
+    toastTimer = setTimeout(() => {
+      t.classList.remove('on');
+      if (canPop) toastTimer = setTimeout(() => { try { t.hidePopover(); } catch (_) { /* 무시 */ } }, 260);
+    }, ms);
   }
 
   // ───────── 레이아웃 ─────────
@@ -490,6 +522,13 @@
 
     // 기록
     $('btn-history').addEventListener('click', () => { renderHistory(); openSheet($('d-history')); });
+    $('h-norepeat').checked = S.noRepeat;
+    $('h-norepeat').addEventListener('change', e => {
+      S.noRepeat = e.target.checked;
+      savePrefs();
+      refreshHistory();
+      toast(S.noRepeat ? '이제 한 번 나온 시군구는 다시 안 나와요.' : '이제 나왔던 곳도 다시 나올 수 있어요.');
+    });
     for (const [id, f] of [['h-all', 'all'], ['h-fav', 'fav']]) {
       $(id).addEventListener('click', () => {
         S.histFilter = f;

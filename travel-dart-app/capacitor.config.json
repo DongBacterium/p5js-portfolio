@@ -9,5 +9,10 @@
   "ios": {
     "backgroundColor": "#a3d8ff",
     "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT"
+    }
   }
 }

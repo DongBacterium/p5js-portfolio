@@ -162,6 +162,7 @@
       <button type="button" class="seg-b" id="h-all" aria-pressed="true">전체</button>
       <button type="button" class="seg-b" id="h-fav" aria-pressed="false">찜한 곳만</button>
     </div>
+    <label class="switch"><input type="checkbox" id="h-norepeat"><span>한 번 나온 시·군·구는 다시 안 나오게</span></label>
     <ol class="hist" id="hist-list"></ol>
     <p class="empty" id="hist-empty" hidden>아직 던진 기록이 없어요.<br>첫 다트를 던져 볼까요?</p>
     <footer class="sheet-foot">
@@ -196,14 +197,15 @@
     <section class="about">
       <h3>알려 드려요</h3>
       <p>지도 경계는 통계청 SGIS 행정구역 경계를 가공한 <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener">vuski/admdongkor</a>(2026년 10월 기준, CC BY 4.0)와 <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>를 썼어요. 경계는 가볍게 다듬어서 해안선이 조금 단순해요.</p>
+      <p>넓이와 가는 시간은 지도로 어림한 값이에요. 갯벌이 넓은 섬 지역은 넓이가 실제보다 조금 크게 나올 수 있어요.</p>
       <p>‘작은 섬 빼기’는 다리나 방조제로 이어지지 않은, 배를 타야 하는 섬을 빼 줘요. 제주도 본섬은 남겨 둬요.</p>
       <p>여행다트는 아무 정보도 서버로 보내지 않아요. 던진 기록과 설정은 이 기기 브라우저에만 저장되고, ‘내 위치’는 거리 계산에만 쓰여요. <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
-      <p class="small">글꼴: 주아(Jua), Pretendard — SIL Open Font License · 버전 <span id="ver">1.1.1</span></p>
+      <p class="small">글꼴: 주아(Jua), Pretendard — SIL Open Font License · 버전 <span id="ver">1.2.0</span></p>
     </section>
   </div>
 </dialog>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
 <p class="sr" id="live" aria-live="assertive"></p>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">

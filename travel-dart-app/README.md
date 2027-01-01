@@ -7,7 +7,7 @@
 | --- | --- |
 | 앱 이름 | 여행다트 |
 | 패키지 ID | `io.github.dongbacterium.traveldart` |
-| 버전 | 1.0 (versionCode 1) |
+| 버전 | 1.2.0 (versionCode 2) |
 | 최소 안드로이드 | 8.0 (API 26), 타깃 API 37 |
 | 권한 | 인터넷, 대략·정확한 위치 (‘지금 내 위치로 정하기’를 누를 때만 물어봄) |
 | 개인정보 처리방침 | `https://dongbacterium.github.io/p5js-portfolio/travel-dart/privacy.html` |
