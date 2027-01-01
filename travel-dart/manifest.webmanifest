@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "여행다트 — 다트로 정하는 다음 여행지",
+  "short_name": "여행다트",
+  "description": "고민될 땐 다트를 던져요! 한반도 지도에 다트를 던져 다음 국내 여행지를 랜덤으로 정해 주는 여행 뽑기.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#a3d8ff",
+  "theme_color": "#a3d8ff",
+  "categories": ["travel", "entertainment", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/screen-phone.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "다트가 꽂힌 여행지와 추천 코스" },
+    { "src": "icons/screen-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "넓은 화면에서 보는 여행다트" }
+  ]
+}

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>여행다트</title>
+<meta name="claude:search" content="여행다트는 한반도 지도에 다트를 던져 다음 여행지를 랜덤으로 정해 주는 귀여운 여행 뽑기 웹앱이에요. 지역, 출발지에서의 거리, 섬 포함 여부를 고른 뒤 다트를 던지면 시군구와 읍면동, 가 볼 만한 곳과 먹거리, 지도 링크를 보여 줘요. 파스텔 색 지도와 얼굴 있는 핀, 던진 기록과 찜 목록이 있어요. 랜덤 여행지 뽑기, 여행 룰렛, 국내 여행 추천.">
+<meta name="description" content="고민될 땐 다트를 던져요! 한반도 지도에 다트를 던져 다음 국내 여행지를 랜덤으로 정해 주는 여행 뽑기.">
+<meta name="theme-color" content="#a3d8ff">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="여행다트">
+<meta property="og:type" content="website">
+<meta property="og:title" content="여행다트 — 다트로 정하는 다음 여행지">
+<meta property="og:description" content="고민될 땐 다트를 던져요! 지도가 대신 골라 줄게요.">
+<meta property="og:image" content="icons/og.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/jua-subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script defer src="assets/data/mapdata.js"></script>
+<script defer src="assets/data/places.js"></script>
+<script defer src="js/geo.js"></script>
+<script defer src="js/mapview.js"></script>
+<script defer src="js/app.js"></script>
+</head>
+<body>
+<canvas id="map" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="brand" href="./" aria-label="여행다트 처음 화면">
+    <svg class="mascot" viewBox="0 0 32 44" aria-hidden="true"><use href="#i-pin" width="32" height="44"/></svg>
+    <span class="logo">여행다트</span>
+  </a>
+  <div class="top-actions">
+    <button class="icon-btn" id="btn-history" type="button" aria-label="던진 기록 보기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>
+      <span>기록</span><b class="badge" id="hist-count" hidden>0</b>
+    </button>
+    <button class="icon-btn" id="btn-info" type="button" aria-label="도움말과 앱 설치">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>
+      <span>도움말</span>
+    </button>
+  </div>
+</header>
+
+<button class="float-btn" id="btn-reset" type="button" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg> 다시 맞추기
+</button>
+
+<main class="dock" id="dock">
+  <button class="grab" id="grab" type="button" aria-label="패널 접기" aria-expanded="true"><i></i></button>
+  <div class="dock-body" id="dock-body">
+
+    <section class="view" id="v-loading">
+      <p class="hello"><strong>지도를 펼치는 중이에요</strong><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>
+    </section>
+
+    <section class="view" id="v-idle" hidden>
+      <h1 class="hello"><strong>이번 여행, 어디로 갈까요?</strong>
+        <span>고민될 땐 다트를 던져요. 지도가 대신 골라 줄게요!</span></h1>
+      <div class="conds" role="group" aria-label="던지기 조건">
+        <button class="cond" id="c-region" type="button"><span class="cond-k">지역</span><span class="cond-v" id="c-region-v">전국</span></button>
+        <button class="cond" id="c-dist" type="button"><span class="cond-k" id="c-dist-k">거리</span><span class="cond-v" id="c-dist-v">상관없어요</span></button>
+        <button class="cond" id="c-island" type="button" aria-pressed="false"><span class="cond-k">작은 섬</span><span class="cond-v" id="c-island-v">포함</span></button>
+      </div>
+      <p class="stats" id="stats" hidden></p>
+    </section>
+
+    <section class="view roll" id="v-roll" hidden aria-hidden="true">
+      <p class="roll-k" id="roll-k">두구두구…</p>
+      <p class="roll-name" id="roll-name">&nbsp;</p>
+    </section>
+
+    <article class="view result" id="v-result" hidden>
+      <header class="res-head">
+        <p class="res-kicker" id="res-kicker">다음 여행지는</p>
+        <h2 class="res-title" id="res-title">&nbsp;</h2>
+        <p class="res-dong" id="res-dong"></p>
+        <p class="res-addr" id="res-addr"></p>
+      </header>
+      <ul class="tags" id="res-tags"></ul>
+      <p class="res-comment" id="res-comment"></p>
+      <p class="res-where" id="res-where"></p>
+      <div class="res-more" id="res-more">
+        <section class="res-sec" id="sec-spots">
+          <h3>가 볼 만한 곳</h3>
+          <ul class="chips" id="res-spots"></ul>
+        </section>
+        <section class="res-sec" id="sec-food">
+          <h3>먹어 볼 것</h3>
+          <ul class="chips" id="res-food"></ul>
+        </section>
+        <p class="res-note">추천은 여행 기분을 돋우는 참고용이에요. 떠나기 전에 운영 시간과 휴무일을 꼭 확인하세요.</p>
+        <nav class="links" aria-label="지도와 검색">
+          <a id="l-kakao" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg>카카오맵</a>
+          <a id="l-naver" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg>네이버 지도</a>
+          <a id="l-spots" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>가볼만한 곳</a>
+          <a id="l-food" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>근처 맛집</a>
+        </nav>
+        <div class="res-actions">
+          <button class="pill" id="btn-fav" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span id="btn-fav-t">찜하기</span></button>
+          <button class="pill" id="btn-share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share"/></svg>공유하기</button>
+          <button class="pill" id="btn-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg>조건 바꾸기</button>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div class="dock-foot">
+    <button class="throw" id="btn-throw" type="button" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dart"/></svg><span id="btn-throw-t">다트 던지기</span>
+    </button>
+  </div>
+</main>
+
+<p class="credit" id="credit">지도 © 통계청 SGIS·admdongkor (CC BY 4.0) · Natural Earth</p>
+
+<!-- 지역 고르기 -->
+<dialog class="sheet" id="d-region" aria-labelledby="d-region-h">
+  <form method="dialog" class="sheet-in">
+    <header class="sheet-head"><h2 id="d-region-h">어느 지역에 던질까요?</h2>
+      <button class="x" value="close" aria-label="닫기"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></header>
+    <p class="sheet-lead">여러 곳을 함께 고를 수 있어요. 권역 이름을 누르면 한꺼번에 골라져요.</p>
+    <div id="region-groups"></div>
+    <footer class="sheet-foot">
+      <button class="pill" type="button" id="region-all">전국으로</button>
+      <button class="pill primary" value="ok">다 골랐어요</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- 거리 -->
+<dialog class="sheet" id="d-dist" aria-labelledby="d-dist-h">
+  <form method="dialog" class="sheet-in">
+    <header class="sheet-head"><h2 id="d-dist-h">얼마나 멀리 갈까요?</h2>
+      <button class="x" value="close" aria-label="닫기"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></header>
+    <label class="field" for="origin">출발하는 곳
+      <select id="origin"></select>
+    </label>
+    <button class="linkish" type="button" id="btn-geo" hidden>지금 내 위치로 정하기</button>
+    <fieldset class="ranges" id="ranges"><legend>거리</legend></fieldset>
+    <p class="sheet-lead">거리는 출발지에서 잰 직선거리예요. 실제 길은 조금 더 멀 수 있어요.</p>
+    <footer class="sheet-foot"><button class="pill primary" value="ok">이걸로 할게요</button></footer>
+  </form>
+</dialog>
+
+<!-- 기록 -->
+<dialog class="sheet" id="d-history" aria-labelledby="d-history-h">
+  <div class="sheet-in">
+    <header class="sheet-head"><h2 id="d-history-h">던진 기록</h2>
+      <button class="x" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></header>
+    <div class="seg" role="group" aria-label="기록 보기 방식">
+      <button type="button" class="seg-b" id="h-all" aria-pressed="true">전체</button>
+      <button type="button" class="seg-b" id="h-fav" aria-pressed="false">찜한 곳만</button>
+    </div>
+    <ol class="hist" id="hist-list"></ol>
+    <p class="empty" id="hist-empty" hidden>아직 던진 기록이 없어요.<br>첫 다트를 던져 볼까요?</p>
+    <footer class="sheet-foot">
+      <button class="pill danger" type="button" id="hist-clear">기록 지우기</button>
+    </footer>
+    <p class="sheet-lead small">기록은 이 기기의 브라우저에만 저장돼요. 찜한 곳은 ‘기록 지우기’를 해도 남아요.</p>
+  </div>
+</dialog>
+
+<!-- 도움말 -->
+<dialog class="sheet" id="d-info" aria-labelledby="d-info-h">
+  <div class="sheet-in">
+    <header class="sheet-head"><h2 id="d-info-h">여행다트 사용법</h2>
+      <button class="x" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></header>
+    <ol class="steps">
+      <li><b>조건 고르기</b><span>지역, 출발지에서의 거리, 작은 섬 포함 여부를 골라요. 안 골라도 괜찮아요.</span></li>
+      <li><b>다트 던지기</b><span>버튼을 누르거나 스페이스 키를 눌러요. 남한 땅 어디든 넓이에 비례해 공평하게 떨어져요.</span></li>
+      <li><b>떠나기</b><span>떨어진 읍·면·동과 가 볼 만한 곳을 보고, 카카오맵이나 네이버 지도로 바로 찾아봐요.</span></li>
+    </ol>
+    <p class="tip">지도는 두 손가락으로 벌리거나 두 번 탭해서 확대하고, 끌어서 움직일 수 있어요. 지도 위 작은 핀을 누르면 그때 던진 곳을 다시 보여 줘요.</p>
+
+    <section class="install" id="install">
+      <h3>앱처럼 쓰기</h3>
+      <p id="install-text">홈 화면에 추가하면 앱처럼 바로 열리고, 인터넷이 약한 곳에서도 열려요.</p>
+      <button class="pill primary" type="button" id="btn-install" hidden>홈 화면에 설치하기</button>
+      <ul class="howto" id="howto">
+        <li><b>아이폰</b> Safari 아래쪽 공유 버튼 → ‘홈 화면에 추가’</li>
+        <li><b>안드로이드</b> Chrome 오른쪽 위 ⋮ 메뉴 → ‘앱 설치’ 또는 ‘홈 화면에 추가’</li>
+      </ul>
+    </section>
+
+    <section class="about">
+      <h3>알려 드려요</h3>
+      <p>지도 경계는 통계청 SGIS 행정구역 경계를 가공한 <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener">vuski/admdongkor</a>(2026년 10월 기준, CC BY 4.0)와 <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>를 썼어요. 경계는 가볍게 다듬어서 해안선이 조금 단순해요.</p>
+      <p>‘작은 섬 빼기’는 다리나 방조제로 이어지지 않은, 배를 타야 하는 섬을 빼 줘요. 제주도 본섬은 남겨 둬요.</p>
+      <p>여행다트는 아무 정보도 서버로 보내지 않아요. 던진 기록과 설정은 이 기기 브라우저에만 저장되고, ‘내 위치’는 거리 계산에만 쓰여요.</p>
+      <p class="small">글꼴: 주아(Jua), Pretendard — SIL Open Font License · 버전 <span id="ver">1.0.0</span></p>
+    </section>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-pin" viewBox="-16 -40 32 44">
+      <path d="M2.5 2 C-1.5 -6 -10.5 -12 -10.5 -22 C-10.5 -29.5 -4.7 -35 2.5 -35 C9.7 -35 15.5 -29.5 15.5 -22 C15.5 -12 6.5 -6 2.5 2Z" fill="#2a2440"/>
+      <path d="M0 0 C-4 -8 -13 -14 -13 -24 C-13 -31.5 -7.2 -37 0 -37 C7.2 -37 13 -31.5 13 -24 C13 -14 4 -8 0 0Z" fill="#ff4f7b" stroke="#2a2440" stroke-width="2.4" stroke-linejoin="round"/>
+      <ellipse cx="-6" cy="-30" rx="3" ry="4.5" fill="#fff" opacity=".55" transform="rotate(-28 -6 -30)"/>
+      <path d="M-6.5 -24 L-4.5 -26.2 L-2.5 -24 M2.5 -24 L4.5 -26.2 L6.5 -24" fill="none" stroke="#2a2440" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-2.3 -20.6 A2.6 2.6 0 0 0 2.3 -20.6" fill="none" stroke="#2a2440" stroke-width="1.6" stroke-linecap="round"/>
+      <ellipse cx="-8.2" cy="-20.5" rx="2.4" ry="1.5" fill="#fff" opacity=".45"/><ellipse cx="8.2" cy="-20.5" rx="2.4" ry="1.5" fill="#fff" opacity=".45"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5"/><circle cx="12" cy="16.9" r=".4" fill="currentColor"/></g></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5L3.5 20z"/><path d="M9 4v13.5M15 6.5V20"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></g></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.1A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" fill="var(--heart, none)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 8 12 3.5 16.5 8"/><path d="M5 12.5v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></g></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></g></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-dart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="13" r="7.5"/><circle cx="11" cy="13" r="3.5"/><path d="m11 13 9-9M16.5 4h3.5v3.5"/></g></symbol>
+  </defs>
+</svg>
+</body>
+</html>
