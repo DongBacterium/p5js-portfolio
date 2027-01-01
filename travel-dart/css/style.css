@@ -10,7 +10,7 @@
   --paper: #ffffff;
   --muted: #5f5878;
   --pink: #ff4f7b;
-  --pink-btn: #f23d6e;
+  --pink-btn: #e0245e;
   --pink-d: #c2245a;
   --yellow: #ffd84d;
   --lilac: #f1ecff;
@@ -283,7 +283,7 @@ svg { flex: none; }
 .g-where { background: #eaf6ff; }
 .g-trip { background: #fff5d9; cursor: pointer; }
 .g-trip dt { display: flex; justify-content: space-between; gap: 4px; }
-.g-edit { flex: none; color: var(--pink-d); text-decoration: underline; }
+.g-edit { flex: none; margin: -6px -6px -6px 0; padding: 6px; border: 0; background: none; font: inherit; color: var(--pink-d); text-decoration: underline; cursor: pointer; }
 .g-trip:active { transform: translate(1px, 1px); }
 .g-mood { background: #f3efff; }
 .g-size { background: #eaf8ee; }

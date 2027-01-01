@@ -1,6 +1,6 @@
 // 여행다트 서비스 워커 — 한 번 열면 인터넷이 없어도 열리도록 앱 파일을 저장해 둔다.
 // 파일을 바꾸면 VERSION 을 올려야 새 파일로 바뀐다.
-const VERSION = 'travel-dart-1.1.0';
+const VERSION = 'travel-dart-1.1.1';
 const CORE = [
   './',
   'index.html',

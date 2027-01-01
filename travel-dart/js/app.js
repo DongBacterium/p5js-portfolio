@@ -186,9 +186,9 @@
     $('g-where2').textContent = w2;
     // ② 가는 길 (출발지 기준 어림)
     const o = originObj(), trip = TD.tripOf(o, r);
-    $('g-trip-k').textContent = `${o.name}에서 가는 길`;
+    $('g-trip-k').textContent = '가는 길';
     $('g-trip').textContent = trip.text;
-    $('g-trip2').textContent = `직선거리 ${kmText(trip.km)}`;
+    $('g-trip2').textContent = `${o.name}에서 직선 ${kmText(trip.km)}`;
     // ③ 분위기
     const tags = TD.tagsOf(r);
     $('res-tags').innerHTML = tags.map(t => `<li class="${t.k}">${esc(t.t)}</li>`).join('');
@@ -477,8 +477,8 @@
       if (viewName === 'result' && S.current) showResult(S.current, S.currentEntry, S.mode);
     });
     const openDist = () => { distBackup = { origin: S.origin, range: S.range }; buildDistDialog(); openSheet($('d-dist')); };
+    // 타일 어디를 눌러도 열리고, 키보드는 '바꾸기' 버튼으로
     $('g-trip-box').addEventListener('click', openDist);
-    $('g-trip-box').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDist(); } });
 
     // 섬
     $('c-island').addEventListener('click', () => {

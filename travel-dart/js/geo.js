@@ -411,7 +411,10 @@
     const originJeju = o.lat < 33.7, destJeju = r.sgg.sido.short === '제주';
     if (r.ferry) return { km, mode: 'boat', text: '배를 타야 해요' };
     if (originJeju !== destJeju) return { km, mode: 'plane', text: '비행기나 배로 가요' };
-    const min = Math.max(10, Math.round(((km * 1.35) / 75) * 60 / 10) * 10);
+    // 어림 계산: 도로 거리 ≈ 직선 × 1.22, 멀수록 고속도로를 타서 평균 시속이 50 → 85km 로 오른다.
+    // (서울→부산 4시간 40분, 서울→춘천 1시간 20분, 부산→대구 1시간 40분쯤으로 실제 길찾기와 비슷)
+    const road = km * 1.22, v = 50 + 35 * Math.min(1, road / 200);
+    const min = Math.max(10, Math.round((road / v) * 60 / 10) * 10);
     const h = Math.floor(min / 60), m = min % 60;
     return { km, mode: 'car', text: `차로 ${h ? `${h}시간` : ''}${h && m ? ' ' : ''}${m ? `${m}분` : ''}쯤` };
   }

@@ -37,11 +37,11 @@
     <span class="logo">여행다트</span>
   </a>
   <div class="top-actions">
-    <button class="icon-btn" id="btn-history" type="button" aria-label="던진 기록 보기">
+    <button class="icon-btn" id="btn-history" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>
       <span>기록</span><b class="badge" id="hist-count" hidden>0</b>
     </button>
-    <button class="icon-btn" id="btn-info" type="button" aria-label="도움말과 앱 설치">
+    <button class="icon-btn" id="btn-info" type="button" aria-label="도움말 · 앱 설치">
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg>
       <span>도움말</span>
     </button>
@@ -88,7 +88,7 @@
 
       <dl class="glance" id="glance">
         <div class="g g-where"><dt>어디쯤</dt><dd id="g-where"></dd><dd class="g-sub" id="g-where2"></dd></div>
-        <div class="g g-trip" id="g-trip-box" role="button" tabindex="0" aria-label="출발지 바꾸기"><dt><span id="g-trip-k">가는 길</span><span class="g-edit">바꾸기</span></dt><dd id="g-trip"></dd><dd class="g-sub" id="g-trip2"></dd></div>
+        <div class="g g-trip" id="g-trip-box"><dt><span id="g-trip-k">가는 길</span><button class="g-edit" type="button" id="g-trip-edit" aria-label="출발지 바꾸기">바꾸기</button></dt><dd id="g-trip"></dd><dd class="g-sub" id="g-trip2"></dd></div>
         <div class="g g-mood"><dt>분위기</dt><dd><ul class="tags" id="res-tags"></ul></dd></div>
         <div class="g g-size"><dt>넓이·구성</dt><dd id="g-size"></dd><dd class="g-sub" id="g-size2"></dd></div>
       </dl>
@@ -122,7 +122,7 @@
   </div>
 </main>
 
-<p class="credit" id="credit">지도 © 통계청 SGIS·admdongkor (CC BY 4.0) · Natural Earth</p>
+<footer class="credit" id="credit">지도 © 통계청 SGIS·admdongkor (CC BY 4.0) · Natural Earth</footer>
 
 <!-- 지역 고르기 -->
 <dialog class="sheet" id="d-region" aria-labelledby="d-region-h">
@@ -198,7 +198,7 @@
       <p>지도 경계는 통계청 SGIS 행정구역 경계를 가공한 <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener">vuski/admdongkor</a>(2026년 10월 기준, CC BY 4.0)와 <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>를 썼어요. 경계는 가볍게 다듬어서 해안선이 조금 단순해요.</p>
       <p>‘작은 섬 빼기’는 다리나 방조제로 이어지지 않은, 배를 타야 하는 섬을 빼 줘요. 제주도 본섬은 남겨 둬요.</p>
       <p>여행다트는 아무 정보도 서버로 보내지 않아요. 던진 기록과 설정은 이 기기 브라우저에만 저장되고, ‘내 위치’는 거리 계산에만 쓰여요. <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
-      <p class="small">글꼴: 주아(Jua), Pretendard — SIL Open Font License · 버전 <span id="ver">1.1.0</span></p>
+      <p class="small">글꼴: 주아(Jua), Pretendard — SIL Open Font License · 버전 <span id="ver">1.1.1</span></p>
     </section>
   </div>
 </dialog>
