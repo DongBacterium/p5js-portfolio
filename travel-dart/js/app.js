@@ -7,6 +7,11 @@
   const KEY = 'travel-dart:v1';
   const IN_FRAME = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
   const WEB = /^https?:$/.test(location.protocol);
+  // 안드로이드·iOS 앱(Capacitor) 안에서 돌 때
+  const NATIVE = !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function'
+    ? window.Capacitor.isNativePlatform() : window.Capacitor.platform && window.Capacitor.platform !== 'web'));
+  // 공유 링크가 가리킬 공개 주소 (앱 안에서는 localhost 라서)
+  const SITE = 'https://dongbacterium.github.io/p5js-portfolio/travel-dart/';
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
@@ -204,7 +209,7 @@
       : '<li class="none">숨은 여행지예요. 직접 탐험해 봐요!</li>';
     $('res-food').innerHTML = info.food.length
       ? info.food.map(x => `<li><a href="${naver(`${sn} ${x}`)}" target="_blank" rel="noopener">${esc(x)}</a></li>`).join('')
-      : '<li class="none">동네 맛집을 찾아봐요!</li>';
+      : `<li><a href="https://map.kakao.com/?q=${encodeURIComponent(`${sn} ${r.dong ? r.dong.name : ''} 맛집`.replace(/\s+/g, ' '))}" target="_blank" rel="noopener">동네 맛집 찾아보기</a></li>`;
 
     const label = `${title} ${r.dong ? r.dong.name : ''}`.trim().replace(/,/g, ' ');
     $('l-kakao').href = `https://map.kakao.com/link/map/${encodeURIComponent(label)},${r.lat.toFixed(6)},${r.lng.toFixed(6)}`;
@@ -275,8 +280,10 @@
 
   // ───────── 공유 ─────────
   function shareUrl(r) {
+    const q = `?at=${r.lat.toFixed(5)},${r.lng.toFixed(5)}`;
+    if (NATIVE) return SITE + q;
     if (!WEB || IN_FRAME) return '';
-    return `${location.origin}${location.pathname}?at=${r.lat.toFixed(5)},${r.lng.toFixed(5)}`;
+    return `${location.origin}${location.pathname}${q}`;
   }
   async function share() {
     const r = S.current;
@@ -318,7 +325,7 @@
     sel.value = typeof S.origin === 'object' ? '__me' : S.origin;
     $('ranges').innerHTML = '<legend>거리</legend>' + TD.RANGES.map(r =>
       `<label class="range"><input type="radio" name="range" value="${r.id}"${r.id === S.range ? ' checked' : ''}><b>${esc(r.name)}</b><span>${esc(r.hint || '어디든 좋아요')}</span></label>`).join('');
-    $('btn-geo').hidden = !('geolocation' in navigator) || IN_FRAME || !WEB;
+    $('btn-geo').hidden = !('geolocation' in navigator) || IN_FRAME || !(WEB || NATIVE);
   }
 
   // ───────── 알림 ─────────
@@ -360,6 +367,7 @@
   // ───────── 설치 (PWA) ─────────
   let installEvt = null;
   function setupInstall() {
+    if (NATIVE) { $('install').hidden = true; return; }
     const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
     if (standalone) {
       $('install-text').textContent = '지금 앱으로 쓰고 있어요! 홈 화면에서 언제든 바로 열 수 있어요.';
@@ -582,6 +590,15 @@
       setView('idle');
     }
     document.documentElement.classList.add('ready');
+
+    // 포트폴리오 미리보기 (?demo): 알아서 계속 던진다
+    if (new URLSearchParams(location.search).has('demo')) {
+      document.documentElement.classList.add('demo');
+      dock.classList.add('collapsed');
+      requestAnimationFrame(() => updateSafe(false));
+      const loop = () => { if (!map.busy() && viewName !== 'roll') doThrow(); dock.classList.add('collapsed'); setTimeout(loop, 5200); };
+      setTimeout(loop, 900);
+    }
   }
 
   boot();

@@ -530,6 +530,12 @@ form .sheet-foot { position: sticky; bottom: calc(-1 * max(20px, env(safe-area-i
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+/* 포트폴리오 미리보기 */
+.demo .top-actions, .demo .credit, .demo .grab, .demo .float-btn { display: none !important; }
+.demo .dock { max-width: 360px; }
+.demo .dock-body { padding-top: 10px; }
+.demo .roll-name { font-size: 26px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

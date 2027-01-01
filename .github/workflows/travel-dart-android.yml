@@ -1,0 +1,44 @@
+# 여행다트 안드로이드 앱(디버그 APK)을 빌드해서 Actions 아티팩트로 올린다.
+# 스토어용 서명 빌드(AAB)는 travel-dart-app/README.md 의 순서대로 Android Studio에서 만든다.
+name: travel-dart android build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'travel-dart/**'
+      - 'travel-dart-app/**'
+      - '.github/workflows/travel-dart-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: travel-dart-app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: travel-dart-app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: 웹 파일 복사 + 안드로이드 동기화
+        run: npm run sync -- android
+      - name: 디버그 APK 빌드
+        working-directory: travel-dart-app/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v5
+        with:
+          name: travel-dart-debug-apk
+          path: travel-dart-app/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.dongbacterium.traveldart",
+  "appName": "여행다트",
+  "webDir": "www",
+  "backgroundColor": "#a3d8ff",
+  "android": {
+    "backgroundColor": "#a3d8ff"
+  },
+  "ios": {
+    "backgroundColor": "#a3d8ff",
+    "contentInset": "never"
+  }
+}
