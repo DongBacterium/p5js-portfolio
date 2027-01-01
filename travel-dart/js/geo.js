@@ -330,6 +330,118 @@
     return tags;
   }
 
+  // 시군구의 '중심가' — 시는 동(洞) 지역 가운데, 군은 군 이름이 붙은 읍(없으면 첫 읍)
+  // 군청이 '군 이름+읍'에 있지 않은 곳 (2026년 기준)
+  const GUNCHEONG = {
+    '전남광주 신안군': '압해읍', '전북 완주군': '용진읍', '울산 울주군': '청량읍', '경북 칠곡군': '왜관읍',
+    '경북 청도군': '화양읍', '경북 고령군': '대가야읍', '경남 함안군': '가야읍', '강원 고성군': '간성읍',
+    '강원 철원군': '갈말읍', '대구 달성군': '논공읍',
+  };
+  const METRO_HALL = { 서울: '서울', 부산: '부산', 대구: '대구', 인천: '인천', 대전: '대전', 울산: '울산' };
+  function localCenter(s) {
+    if (s._center !== undefined) return s._center;
+    let c = null;
+    const mid = d => [(d.bbox[0] + d.bbox[2]) / 2, (d.bbox[1] + d.bbox[3]) / 2];
+    const base = s.name.replace(/(시|군)$/, '');
+    const metroGu = s.name.endsWith('구') && (METRO.has(s.sido.short) || s.sido.short === '전남광주');
+    if (metroGu) {
+      // 광역시의 구: 그 도시의 시청을 기준으로
+      const city = CITIES.find(x => x.name === (METRO_HALL[s.sido.short] || '광주'));
+      c = { X: toX(city.lng), Y: toY(city.lat), name: `${city.name} 시청`, urban: new Set(), hall: true };
+    } else {
+      if (s.name.endsWith('시')) {
+        const ds = s.dongs.filter(d => /동$/.test(d.name));
+        if (ds.length) {
+          const pts = ds.map(mid);
+          const X = pts.reduce((a, p) => a + p[0], 0) / pts.length, Y = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+          c = { X, Y, name: s.sido.short === '세종' ? '세종 시내' : `${base} 시내`, urban: new Set(ds) };
+        }
+      } else if (s.name.endsWith('군')) {
+        const want = GUNCHEONG[`${s.sido.short} ${s.name}`];
+        const eup = (want && s.dongs.find(d => d.name === want)) || s.dongs.find(d => d.name === `${base}읍`) || s.dongs.find(d => /읍$/.test(d.name));
+        if (eup) { const [X, Y] = mid(eup); c = { X, Y, name: eup.name, urban: new Set([eup]) }; }
+      }
+    }
+    if (c) { c.lat = toLat(c.Y); c.lng = toLon(c.X); }
+    s._center = c;
+    return c;
+  }
+
+  // 폴리곤 넓이 (km²) — 월드 좌표 신발끈 공식에 위도 보정
+  function polysAreaKm2(polys) {
+    let total = 0;
+    for (const rings of polys) rings.forEach((r, k) => {
+      let a = 0, sy = 0;
+      const n = r.length / 2;
+      for (let i = 0, j = n - 1; i < n; j = i++) { a += (r[j * 2] + r[i * 2]) * (r[j * 2 + 1] - r[i * 2 + 1]); sy += r[i * 2 + 1]; }
+      const lat = toLat(sy / n);
+      const km2 = Math.abs(a / 2) * 110.57 * 111.32 * Math.cos((lat * Math.PI) / 180) / KX;
+      total += k === 0 ? km2 : -km2;
+    });
+    return total;
+  }
+  // 시군구 한눈에: 넓이, 읍·면·동 구성
+  function sggStats(s) {
+    if (s._stats) return s._stats;
+    const c = { 읍: 0, 면: 0, 동: 0 };
+    for (const d of s.dongs) { const k = d.name.slice(-1); if (k in c) c[k]++; else c.동++; }
+    const mix = [c.읍 && `${c.읍}읍`, c.면 && `${c.면}면`, c.동 && `${c.동}동`].filter(Boolean).join(' ');
+    s._stats = { km2: polysAreaKm2(s.polys), count: s.dongs.length, mix };
+    return s._stats;
+  }
+  // 읍면동 이름을 쓸 자리 (폴리곤 안쪽)
+  function labelPoint(d) {
+    if (d._lp) return d._lp;
+    const b = d.bbox, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    let best = inPolys(d.polys, cx, cy) ? [cx, cy] : null;
+    if (!best) {
+      let bd = Infinity;
+      for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) {
+        const x = b[0] + ((b[2] - b[0]) * i) / 8, y = b[1] + ((b[3] - b[1]) * j) / 8;
+        const dd = (x - cx) ** 2 + (y - cy) ** 2;
+        if (dd < bd && inPolys(d.polys, x, y)) { bd = dd; best = [x, y]; }
+      }
+    }
+    d._lp = best || [cx, cy];
+    return d._lp;
+  }
+  // 대략 가는 길: 도로는 직선보다 35% 길고 평균 시속 75km로 본다
+  function tripOf(o, r) {
+    const km = distKm(o.lat, o.lng, r.lat, r.lng);
+    const originJeju = o.lat < 33.7, destJeju = r.sgg.sido.short === '제주';
+    if (r.ferry) return { km, mode: 'boat', text: '배를 타야 해요' };
+    if (originJeju !== destJeju) return { km, mode: 'plane', text: '비행기나 배로 가요' };
+    const min = Math.max(10, Math.round(((km * 1.35) / 75) * 60 / 10) * 10);
+    const h = Math.floor(min / 60), m = min % 60;
+    return { km, mode: 'car', text: `차로 ${h ? `${h}시간` : ''}${h && m ? ' ' : ''}${m ? `${m}분` : ''}쯤` };
+  }
+
+  // 결과가 어디쯤인지 [주요 문장, 보조 문장]
+  function whereParts(r) {
+    const s = whereText(r).split(' · ');
+    return [s[0], s[1] || ''];
+  }
+  function whereText(r) {
+    const parts = [];
+    const c = localCenter(r.sgg);
+    const km = n => (n < 1 ? '1km 안쪽' : `약 ${Math.round(n)}km`);
+    let localName = '';
+    if (c) {
+      const d = distKm(c.lat, c.lng, r.lat, r.lng);
+      if (c.hall && d < 2) parts.push(`${c.name} 바로 근처예요`);
+      else if (!c.hall && (c.urban.has(r.dong) || d < 2.5)) parts.push(`${c.name}에 있어요`);
+      else parts.push(`${c.name}에서 ${bearingName(c.lat, c.lng, r.lat, r.lng)}쪽으로 ${km(d)}`);
+      localName = c.name.replace(/ 시내$| 시청$|읍$/, '');
+      if (c.hall) return parts.join(' · ');
+    }
+    const nc = nearestCity(r.lat, r.lng);
+    if (!c || (nc.city.name !== localName && nc.km < 90)) {
+      if (nc.km < 4) parts.push(`${nc.city.name} 시내에 있어요`);
+      else parts.push(`${nc.city.name}에서 ${nc.dir}쪽으로 ${km(nc.km)}`);
+    }
+    return parts.join(' · ');
+  }
+
   function nearestCity(lat, lng) {
     let best = null, bd = Infinity;
     for (const c of CITIES) {
@@ -343,6 +455,7 @@
     LON_C, LAT_C, toX, toY, toLon, toLat, REGIONS, METRO, CITIES, RANGES,
     loadWorld, addRings, inPolys, inBox, distKm, bearingName,
     candidates, samplePoint, locate, locateLatLng,
-    titleOf, fullTitleOf, addressOf, placeKey, placeInfo, tagsOf, nearestCity,
+    titleOf, fullTitleOf, addressOf, placeKey, placeInfo, tagsOf, nearestCity, localCenter, whereText, whereParts,
+    sggStats, labelPoint, tripOf, polysAreaKm2,
   });
 })();

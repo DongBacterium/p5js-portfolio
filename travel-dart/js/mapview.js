@@ -421,6 +421,18 @@
       label('북한', toX(126.9), toY(38.55), Math.round(12 * u), 'rgba(42,36,64,0.45)');
 
       const zoomed = s > this.OV.s * 1.8;
+      // 고른 시군구 안의 읍·면·동 이름
+      if (this.res && zoomed) {
+        const fs = Math.round(11.5 * u);
+        ctx.font = `${fs}px ${FONT}`;
+        for (const d of this.res.r.sgg.dongs) {
+          if (d === this.res.r.dong) continue;
+          const bw = (d.bbox[2] - d.bbox[0]) * s, bh = (d.bbox[3] - d.bbox[1]) * s;
+          if (bw < ctx.measureText(d.name).width * 1.05 || bh < fs * 1.6) continue;
+          const [X, Y] = TD.labelPoint(d);
+          label(d.name, X, Y, fs, 'rgba(140,20,70,0.95)', 'rgba(255,255,255,0.85)');
+        }
+      }
       if (zoomed) {
         const fs = Math.round(clamp(12 * u * Math.sqrt(s / (this.OV.s * 3)), 11 * u, 15 * u));
         ctx.font = `${fs}px ${FONT}`;
@@ -712,7 +724,7 @@
     // ───────── 입력: 끌어서 이동, 두 손가락·휠 확대, 두 번 탭 확대 ─────────
     bindInput() {
       const cv = this.cv;
-      let lastTap = 0, lastTapXY = [0, 0];
+      let lastTap = 0, lastTapXY = [0, 0], tapTimer = 0;
       const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
       const startGesture = () => {
         const pts = [...this.pointers.values()];
@@ -754,14 +766,15 @@
         const p = this.pointers.get(e.pointerId);
         this.pointers.delete(e.pointerId);
         if (g && g.type === 'pan' && g.moved <= 6 && e.type === 'pointerup') {
-          // 탭: 두 번 탭이면 확대, 아니면 핀 누르기
+          // 탭: 두 번 탭이면 확대, 한 번이면 (잠깐 기다렸다가) 핀이나 땅 누르기
           const now = performance.now();
-          if (now - lastTap < 320 && Math.hypot(p[0] - lastTapXY[0], p[1] - lastTapXY[1]) < 30) {
+          clearTimeout(tapTimer);
+          if (now - lastTap < 300 && Math.hypot(p[0] - lastTapXY[0], p[1] - lastTapXY[1]) < 30) {
             this.zoomAt(p[0], p[1], 2, true);
             lastTap = 0;
           } else {
             lastTap = now; lastTapXY = p;
-            this.tapAt(p[0], p[1]);
+            tapTimer = setTimeout(() => { if (!this.shot) this.tapAt(p[0], p[1]); }, 300);
           }
         }
         this.g = null;
@@ -780,7 +793,6 @@
     }
 
     tapAt(x, y) {
-      if (!this.onPinTap) return;
       const u = this.u;
       let best = -1, bd = 26 * u;
       this.history.forEach((h, i) => {
@@ -788,7 +800,8 @@
         const d = Math.hypot(px - x, py - 12 * u - y);
         if (d < bd) { bd = d; best = i; }
       });
-      if (best >= 0) this.onPinTap(best);
+      if (best >= 0 && this.onPinTap) { this.onPinTap(best); return; }
+      if (this.onLandTap) { const [X, Y] = this.toWorld(x, y); this.onLandTap(X, Y); }
     }
 
     limits() { return [this.OV.s * 0.75, this.OV.s * 60]; }

@@ -82,7 +82,7 @@
     t.textContent = name === 'roll' ? '날아가는 중…' : name === 'result' ? '한 번 더 던지기' : '다트 던지기';
     btn.classList.toggle('wiggle', name === 'idle');
     $('dock-body').scrollTop = 0;
-    requestAnimationFrame(() => updateSafe(true));
+    requestAnimationFrame(() => { updateSafe(true); updateFade(); });
   }
 
   // ───────── 던지기 ─────────
@@ -165,33 +165,43 @@
   function kmText(km) { return km < 1 ? '1km 안쪽' : `약 ${Math.round(km)}km`; }
 
   function showResult(r, entry, mode) {
+    S.mode = mode;
     S.current = r;
     S.currentEntry = entry || null;
     const title = TD.titleOf(r.sgg);
     const dongTxt = r.dong ? (r.dong.gu ? `${r.dong.gu} ${r.dong.name}` : r.dong.name) : '';
-    $('res-kicker').textContent = mode === 'shared' ? '친구가 보낸 여행지' : mode === 'history' ? `${dateText(entry.t)}에 던진 곳` : '다음 여행지는';
+    $('res-kicker').textContent = { shared: '친구가 보낸 여행지', history: entry ? `${dateText(entry.t)}에 던진 곳` : '기록', pick: '지도에서 고른 곳' }[mode] || '다음 여행지는';
     $('res-title').textContent = title;
     $('res-dong').textContent = dongTxt;
     $('res-addr').textContent = TD.addressOf(r);
 
+    // 한눈에 보기 ① 어디쯤
+    const [w1, w2] = TD.whereParts(r).map(t => t.replace('쪽으로 약 ', '쪽 '));
+    $('g-where').textContent = w1;
+    $('g-where2').textContent = w2;
+    // ② 가는 길 (출발지 기준 어림)
+    const o = originObj(), trip = TD.tripOf(o, r);
+    $('g-trip-k').textContent = `${o.name}에서 가는 길`;
+    $('g-trip').textContent = trip.text;
+    $('g-trip2').textContent = `직선거리 ${kmText(trip.km)}`;
+    // ③ 분위기
     const tags = TD.tagsOf(r);
-    const R = rangeObj(), o = originObj();
-    const fromKm = TD.distKm(o.lat, o.lng, r.lat, r.lng);
-    if (R.id !== 'any') tags.push({ k: 'dist', t: `${o.name}에서 ${kmText(fromKm)}` });
     $('res-tags').innerHTML = tags.map(t => `<li class="${t.k}">${esc(t.t)}</li>`).join('');
+    // ④ 넓이·구성
+    const st = TD.sggStats(r.sgg);
+    $('g-size').textContent = `약 ${st.km2 >= 100 ? Math.round(st.km2 / 10) * 10 : Math.round(st.km2)}km²`;
+    const seoul = st.km2 / 605;
+    $('g-size2').textContent = `${st.mix} · 서울의 ${seoul >= 0.95 ? `${seoul.toFixed(1)}배` : `1/${Math.max(2, Math.round(1 / seoul))}`}`;
 
     const lead = tags.find(t => COMMENTS[t.k]);
     const pool = COMMENTS[lead ? lead.k : 'city'];
     $('res-comment').textContent = pool[hash(`${r.lat.toFixed(3)},${r.lng.toFixed(3)}`) % pool.length];
 
-    const nc = TD.nearestCity(r.lat, r.lng);
-    $('res-where').textContent = nc.km < 4 ? `${nc.city.name} 시내에 있어요.` : `${nc.city.name}에서 ${nc.dir}쪽으로 ${kmText(nc.km)} 떨어져 있어요.`;
-
     const info = TD.placeInfo(r.sgg), sn = searchName(r.sgg);
     const naver = q => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}`;
     $('res-spots').innerHTML = info.spots.length
       ? info.spots.map(x => `<li><a href="${naver(`${sn} ${x}`)}" target="_blank" rel="noopener">${esc(x)}</a></li>`).join('')
-      : '<li class="none">아직 잘 알려지지 않은 숨은 여행지예요. 직접 탐험해 봐요!</li>';
+      : '<li class="none">숨은 여행지예요. 직접 탐험해 봐요!</li>';
     $('res-food').innerHTML = info.food.length
       ? info.food.map(x => `<li><a href="${naver(`${sn} ${x}`)}" target="_blank" rel="noopener">${esc(x)}</a></li>`).join('')
       : '<li class="none">동네 맛집을 찾아봐요!</li>';
@@ -337,6 +347,10 @@
     const credit = $('credit');
     if (W < 860) { credit.style.bottom = `${Math.max(8, H - d.top + 8)}px`; } else credit.style.bottom = '';
   }
+  function updateFade() {
+    const b = $('dock-body');
+    b.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 8);
+  }
   function closeCollapse() {
     dock.classList.remove('collapsed');
     $('grab').setAttribute('aria-expanded', 'true');
@@ -430,11 +444,10 @@
 
     // 거리
     let distBackup = null;
-    $('c-dist').addEventListener('click', () => { distBackup = { origin: S.origin, range: S.range }; buildDistDialog(); openSheet($('d-dist')); });
+    $('c-dist').addEventListener('click', () => openDist());
     $('origin').addEventListener('change', e => {
       const v = e.target.value;
       if (v !== '__me') S.origin = v;
-      if (S.range === 'any') { S.range = 'day'; buildDistDialog(); }
       applyFilter();
     });
     $('ranges').addEventListener('change', e => { if (e.target.name === 'range') { S.range = e.target.value; applyFilter(); } });
@@ -444,7 +457,6 @@
         const { latitude: lat, longitude: lng } = p.coords;
         if (lat < 32.8 || lat > 38.9 || lng < 124 || lng > 132) { toast('지금 위치가 우리나라 밖이라 쓸 수 없어요.'); return; }
         S.origin = { name: '내 위치', lat: +lat.toFixed(3), lng: +lng.toFixed(3) };
-        if (S.range === 'any') S.range = 'day';
         buildDistDialog();
         applyFilter();
         toast('내 위치를 출발지로 정했어요!');
@@ -454,7 +466,11 @@
       if ($('d-dist').returnValue !== 'ok' && distBackup) { S.origin = distBackup.origin; S.range = distBackup.range; }
       savePrefs();
       applyFilter();
+      if (viewName === 'result' && S.current) showResult(S.current, S.currentEntry, S.mode);
     });
+    const openDist = () => { distBackup = { origin: S.origin, range: S.range }; buildDistDialog(); openSheet($('d-dist')); };
+    $('g-trip-box').addEventListener('click', openDist);
+    $('g-trip-box').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDist(); } });
 
     // 섬
     $('c-island').addEventListener('click', () => {
@@ -515,13 +531,24 @@
       // 지도 핀 순서 = 기록 순서
       if (!map.busy()) showEntry(i);
     };
+    map.onLandTap = (X, Y) => {
+      if (map.busy() || viewName === 'loading' || viewName === 'roll') return;
+      const r = TD.locateLatLng(world, TD.toLat(Y), TD.toLon(X));
+      if (!r) return;
+      if (S.current && S.current.sgg === r.sgg && S.current.dong === r.dong) return;
+      closeCollapse();
+      map.show(r, true);
+      showResult(r, null, 'pick');
+      $('live').textContent = `${TD.addressOf(r)} 정보를 보여 드려요.`;
+    };
 
     let rz = 0;
     window.addEventListener('resize', () => {
       cancelAnimationFrame(rz);
       rz = requestAnimationFrame(() => { map.resize(); updateSafe(false); });
     });
-    if (window.ResizeObserver) new ResizeObserver(() => updateSafe(true)).observe(dock);
+    if (window.ResizeObserver) new ResizeObserver(() => { updateSafe(true); updateFade(); }).observe(dock);
+    $('dock-body').addEventListener('scroll', updateFade, { passive: true });
   }
 
   // ───────── 시작 ─────────

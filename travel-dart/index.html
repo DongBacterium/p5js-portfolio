@@ -68,6 +68,7 @@
         <button class="cond" id="c-dist" type="button"><span class="cond-k" id="c-dist-k">거리</span><span class="cond-v" id="c-dist-v">상관없어요</span></button>
         <button class="cond" id="c-island" type="button" aria-pressed="false"><span class="cond-k">작은 섬</span><span class="cond-v" id="c-island-v">포함</span></button>
       </div>
+      <p class="hint">궁금한 곳은 지도를 눌러 보세요. 그 동네 정보를 한눈에 보여 줘요.</p>
       <p class="stats" id="stats" hidden></p>
     </section>
 
@@ -83,22 +84,24 @@
         <p class="res-dong" id="res-dong"></p>
         <p class="res-addr" id="res-addr"></p>
       </header>
-      <ul class="tags" id="res-tags"></ul>
-      <p class="res-comment" id="res-comment"></p>
-      <p class="res-where" id="res-where"></p>
+      <p class="res-comment"><svg viewBox="0 0 32 44" aria-hidden="true"><use href="#i-pin" width="32" height="44"/></svg><span id="res-comment"></span></p>
+
+      <dl class="glance" id="glance">
+        <div class="g g-where"><dt>어디쯤</dt><dd id="g-where"></dd><dd class="g-sub" id="g-where2"></dd></div>
+        <div class="g g-trip" id="g-trip-box" role="button" tabindex="0" aria-label="출발지 바꾸기"><dt><span id="g-trip-k">가는 길</span><span class="g-edit">바꾸기</span></dt><dd id="g-trip"></dd><dd class="g-sub" id="g-trip2"></dd></div>
+        <div class="g g-mood"><dt>분위기</dt><dd><ul class="tags" id="res-tags"></ul></dd></div>
+        <div class="g g-size"><dt>넓이·구성</dt><dd id="g-size"></dd><dd class="g-sub" id="g-size2"></dd></div>
+      </dl>
+      <div class="gl-box">
+        <div class="gl"><h3>가 볼 곳</h3><ul class="chips" id="res-spots"></ul></div>
+        <div class="gl"><h3>먹을 것</h3><ul class="chips" id="res-food"></ul></div>
+      </div>
+      <nav class="links main-links" aria-label="지도에서 보기">
+        <a id="l-kakao" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg>카카오맵</a>
+        <a id="l-naver" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg>네이버 지도</a>
+      </nav>
       <div class="res-more" id="res-more">
-        <section class="res-sec" id="sec-spots">
-          <h3>가 볼 만한 곳</h3>
-          <ul class="chips" id="res-spots"></ul>
-        </section>
-        <section class="res-sec" id="sec-food">
-          <h3>먹어 볼 것</h3>
-          <ul class="chips" id="res-food"></ul>
-        </section>
-        <p class="res-note">추천은 여행 기분을 돋우는 참고용이에요. 떠나기 전에 운영 시간과 휴무일을 꼭 확인하세요.</p>
-        <nav class="links" aria-label="지도와 검색">
-          <a id="l-kakao" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg>카카오맵</a>
-          <a id="l-naver" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg>네이버 지도</a>
+        <nav class="links" aria-label="더 찾아보기">
           <a id="l-spots" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>가볼만한 곳</a>
           <a id="l-food" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>근처 맛집</a>
         </nav>
@@ -107,6 +110,7 @@
           <button class="pill" id="btn-share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share"/></svg>공유하기</button>
           <button class="pill" id="btn-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg>조건 바꾸기</button>
         </div>
+        <p class="res-note">가는 길은 직선거리로 어림한 시간이고, 추천은 참고용이에요. 떠나기 전에 길 찾기와 운영 시간을 꼭 확인하세요. 지도에서 다른 곳을 누르면 그곳 정보도 볼 수 있어요.</p>
       </div>
     </article>
   </div>
