@@ -244,8 +244,49 @@
         if (boxMinKm(s.bbox, opts.origin) > opts.max) return false;
         if (boxMaxKm(s.bbox, opts.origin) < opts.min) return false;
       }
+      if (opts.unit === 'sgg') {
+        // 여행지(시군구) 단위: 가는 길을 재는 대표점(군청·시내)도 조건 안에 있어야 한다
+        const c = sggCenter(s);
+        if (opts.origin) {
+          const km = distKm(opts.origin.lat, opts.origin.lng, c.lat, c.lng);
+          if (km < opts.min || km > opts.max) return false;
+        }
+        if (opts.noFerry && inFerry(world, c.X, c.Y)) return false;
+      }
       return true;
     });
+  }
+
+  // 놀 동네(동 단위): 시군구 후보 안의 동·읍 (시골 면은 빼고)
+  function dongCandidates(world, list, opts) {
+    const out = [];
+    for (const s of list) for (const d of s.dongs) {
+      if (/면$/.test(d.name)) continue;
+      const c = dongCenter(d);
+      if (opts.origin) {
+        const km = distKm(opts.origin.lat, opts.origin.lng, c.lat, c.lng);
+        if (km < opts.min || km > opts.max) continue;
+      }
+      if (opts.noFerry && inFerry(world, c.X, c.Y)) continue;
+      out.push(d);
+    }
+    return out;
+  }
+  // 동 하나 안의 한 점 (동은 크기와 상관없이 같은 확률로 고르고, 다트는 그 동 안에 꽂힌다)
+  function sampleInDong(world, d, opts, rnd = Math.random) {
+    const b = d.bbox, o = opts.origin;
+    for (let t = 0; t < 4000; t++) {
+      const X = b[0] + rnd() * (b[2] - b[0]), Y = b[1] + rnd() * (b[3] - b[1]);
+      if (!inPolys(d.polys, X, Y)) continue;
+      if (o) {
+        const km = distKm(o.lat, o.lng, toLat(Y), toLon(X));
+        if (km < opts.min || km > opts.max) continue;
+      }
+      if (opts.noFerry && inFerry(world, X, Y)) continue;
+      return { X, Y, lat: toLat(Y), lng: toLon(X), sgg: d.sgg, dong: d, ferry: inFerry(world, X, Y) };
+    }
+    const c = dongCenter(d);
+    return { X: c.X, Y: c.Y, lat: c.lat, lng: c.lng, sgg: d.sgg, dong: d, ferry: inFerry(world, c.X, c.Y) };
   }
 
   // 후보 안에서 면적 기준으로 고르게 한 점을 뽑는다 (없으면 null)
@@ -313,10 +354,13 @@
   function addressOf(r) {
     const parts = [r.sgg.sido.name];
     if (r.sgg.name !== '세종시') parts.push(r.sgg.name);
+    if (r.unit === 'sgg') return parts.join(' ');
     if (r.dong && r.dong.gu) parts.push(r.dong.gu);
     if (r.dong) parts.push(r.dong.name);
     return parts.join(' ');
   }
+  // 검색용 동 이름: 성수2가1동 → 성수동, 역삼1동 → 역삼동
+  function dongBase(name) { return name.replace(/제?\d+(·\d+)*가?(제?\d+)?동$/, '동'); }
   function placeKey(s) { return `${s.sido.short} ${s.name}`; }
   function placeInfo(s) {
     const P = typeof PLACES !== 'undefined' ? PLACES : window.PLACES;   // eslint-disable-line no-undef
@@ -328,10 +372,21 @@
   function tagsOf(r) {
     const tags = [];
     const dn = r.dong ? r.dong.name : '';
-    if (r.sgg.sido.short === '제주' && !r.ferry) tags.push({ k: 'plane', t: '비행기 타고 제주' });
-    if (r.ferry) tags.push({ k: 'boat', t: '배 타고 가는 섬' });
-    else if (r.dong && r.dong.coast && r.sgg.sido.short !== '제주') tags.push({ k: 'sea', t: '바다가 가까워요' });
-    else if (r.dong && r.dong.coast) tags.push({ k: 'sea', t: '바닷가 마을' });
+    const ferry = (r.c || r).ferry;
+    if (r.sgg.sido.short === '제주' && !ferry) tags.push({ k: 'plane', t: '비행기 타고 제주' });
+    if (r.unit === 'sgg') {
+      const s = r.sgg;
+      if (ferry) tags.push({ k: 'boat', t: '배 타고 가는 섬' });
+      else if (s.sido.short !== '제주' && (r.sea !== undefined ? r.sea : s.dongs.some(d => d.coast))) tags.push({ k: 'sea', t: '바다를 끼고 있어요' });
+      const nd = s.dongs.filter(d => !/(읍|면)$/.test(d.name)).length;
+      if (/구$/.test(s.name) || nd / s.dongs.length >= 0.5) tags.push({ k: 'city', t: '북적북적 도시' });
+      else if (/시$/.test(s.name)) tags.push({ k: 'mix', t: '도시와 시골이 함께' });
+      else tags.push({ k: 'field', t: '한적한 시골 마을' });
+      return tags;
+    }
+    if (ferry) tags.push({ k: 'boat', t: '배 타고 가는 섬' });
+    else if ((r.sea !== undefined ? r.sea : r.dong && r.dong.coast) && r.sgg.sido.short !== '제주') tags.push({ k: 'sea', t: '바다가 가까워요' });
+    else if (r.sea !== undefined ? r.sea : r.dong && r.dong.coast) tags.push({ k: 'sea', t: '바닷가 마을' });
     if (/면$/.test(dn)) tags.push({ k: 'field', t: '한적한 시골 마을' });
     else if (/읍$/.test(dn)) tags.push({ k: 'town', t: '아담한 읍내' });
     else if (METRO.has(r.sgg.sido.short) || /구$/.test(r.sgg.name) || (r.dong && r.dong.gu)) tags.push({ k: 'city', t: '북적북적 도시' });
@@ -414,15 +469,18 @@
     d._lp = best || [cx, cy];
     return d._lp;
   }
-  // 대략 가는 길: 도로는 직선보다 35% 길고 평균 시속 75km로 본다
+  // 대략 가는 길 (대표점까지)
   function tripOf(o, r) {
-    const km = distKm(o.lat, o.lng, r.lat, r.lng);
+    const p = r.c || r;   // 대표점 (시군구: 군청·시내, 동: 동 가운데)
+    const km = distKm(o.lat, o.lng, p.lat, p.lng);
     const originJeju = o.lat < 33.7, destJeju = r.sgg.sido.short === '제주';
-    if (r.ferry) return { km, mode: 'boat', text: '배를 타야 해요' };
+    if (p.ferry) return { km, mode: 'boat', text: '배를 타야 해요' };
     if (originJeju !== destJeju) return { km, mode: 'plane', text: '비행기나 배로 가요' };
-    // 어림 계산: 도로 거리 ≈ 직선 × 1.22, 멀수록 고속도로를 타서 평균 시속이 50 → 85km 로 오른다.
-    // (서울→부산 4시간 40분, 서울→춘천 1시간 20분, 부산→대구 1시간 40분쯤으로 실제 길찾기와 비슷)
-    const road = km * 1.22, v = 50 + 35 * Math.min(1, road / 200);
+    // 어림 계산: 도로 거리 ≈ 직선 × 1.22
+    // (서울→부산 4시간 40분, 서울→춘천 1시간 30분, 부산→대구 1시간 40분, 서울 시내 10km 20분쯤)
+    // 40km 아래는 시내 길이라 시속 25 → 50km, 그 위는 고속도로를 타면서 50 → 85km
+    const road = km * 1.22;
+    const v = road < 40 ? 25 + 25 * (road / 40) : 50 + 35 * Math.min(1, (road - 40) / 160);
     const min = Math.max(10, Math.round((road / v) * 60 / 10) * 10);
     const h = Math.floor(min / 60), m = min % 60;
     return { km, mode: 'car', text: `차로 ${h ? `${h}시간` : ''}${h && m ? ' ' : ''}${m ? `${m}분` : ''}쯤` };
@@ -430,8 +488,10 @@
 
   // 결과가 어디쯤인지 [주요 문장, 보조 문장]
   function whereParts(r) {
-    const s = whereText(r).split(' · ');
-    return [s[0], s[1] || ''];
+    if (r.unit === 'sgg') return sggWhereParts(r.sgg);
+    const c = r.c || r;
+    const s = whereText(Object.assign({}, r, { lat: c.lat, lng: c.lng })).split(' · ');
+    return [s[0], s[1] || sggPos(r.sgg, c)];
   }
   function whereText(r) {
     const parts = [];
@@ -463,11 +523,114 @@
     return { city: best, km: bd, dir: bearingName(best.lat, best.lng, lat, lng) };
   }
 
+  // ───────── 대표점과 단위 ─────────
+  function dongCenter(d) {
+    if (!d._c) { const [X, Y] = labelPoint(d); d._c = { X, Y, lat: toLat(Y), lng: toLon(X) }; }
+    return d._c;
+  }
+  // 시군구를 대표하는 한 점: 군은 군청 읍, 시는 시내(동 지역) 가운데, 광역시 구는 그 구의 동 가운데
+  function sggCenter(s) {
+    if (s._sc) return s._sc;
+    const lc = localCenter(s);
+    const towns = s.dongs.filter(d => /(동|읍)$/.test(d.name));
+    const use = towns.length ? towns : s.dongs;
+    let X = 0, Y = 0;
+    if (lc && !lc.hall && lc.urban.size === 1) ({ X, Y } = dongCenter([...lc.urban][0]));
+    else if (lc && !lc.hall) { X = lc.X; Y = lc.Y; }
+    else {
+      for (const d of use) { const c = dongCenter(d); X += c.X; Y += c.Y; }
+      X /= use.length; Y /= use.length;
+    }
+    if (!inPolys(s.polys, X, Y)) {   // 섬이 흩어졌거나 모양이 굽은 곳: 가장 가까운 동·읍 가운데
+      let bd = Infinity, bx = X, by = Y;
+      for (const d of use) { const c = dongCenter(d), dd = (c.X - X) ** 2 + (c.Y - Y) ** 2; if (dd < bd) { bd = dd; bx = c.X; by = c.Y; } }
+      X = bx; Y = by;
+    }
+    s._sc = { X, Y, lat: toLat(Y), lng: toLon(X) };
+    return s._sc;
+  }
+  // 정말 바다에 닿는지: 경계 자료의 작은 틈도 '해안'으로 잡히기 때문에(세종·송파 등),
+  // 경계에서 바깥으로 0.4km 떨어진 곳이 어느 시군구에도 속하지 않아야 바다로 본다
+  // (틈은 수십 m 라 0.4km 밖은 이웃 땅이고, 좁은 해협·강 하구는 바다로 남는다)
+  function touchesSea(world, d) {
+    if (!d || !d.coast) return false;
+    if (d._sea !== undefined) return d._sea;
+    const m = 0.03, b = d.bbox;
+    const near = world.sgg.filter(s => s.bbox[0] < b[2] + m && s.bbox[2] > b[0] - m && s.bbox[1] < b[3] + m && s.bbox[3] > b[1] - m);
+    const onLand = (X, Y) => near.some(s => inBox(s.bbox, X, Y) && inPolys(s.polys, X, Y));
+    const step = 0.4 / 111.2;
+    let sea = false;
+    outer: for (const rings of d.polys) {
+      const r = rings[0], n = r.length / 2, inc = Math.max(1, Math.floor(n / 80));
+      for (let i = 0; i < n; i += inc) {
+        const x = r[2 * i], y = r[2 * i + 1];
+        for (let k = 0; k < 8; k++) {
+          const cx = Math.cos((k * Math.PI) / 4), cy = Math.sin((k * Math.PI) / 4);
+          if (!onLand(x + cx * step, y + cy * step)) { sea = true; break outer; }
+        }
+      }
+    }
+    d._sea = sea;
+    return sea;
+  }
+  // 결과에 단위('sgg' 여행지 / 'dong' 놀 동네)와 대표점을 붙인다
+  function focus(world, r, unit) {
+    r.unit = unit === 'dong' && r.dong ? 'dong' : 'sgg';
+    const c = r.unit === 'dong' ? dongCenter(r.dong) : sggCenter(r.sgg);
+    r.c = { X: c.X, Y: c.Y, lat: c.lat, lng: c.lng, ferry: inFerry(world, c.X, c.Y) };
+    r.sea = r.unit === 'dong' ? touchesSea(world, r.dong) : r.sgg.dongs.some(d => touchesSea(world, d));
+    return r;
+  }
+  const MAJOR = new Set(['서울', '부산', '대구', '인천', '광주', '대전', '울산']);
+  const kmWord = n => (n < 1 ? '1km 안쪽' : `약 ${Math.round(n)}km`);
+  // 시도 안에서 어디쯤 (강원 서쪽, 경북 한가운데)
+  function sidoPos(s) {
+    const sd = s.sido;
+    if (sd.sgg.length < 2) return '';
+    if (!sd._pos) {
+      let A = 0, X = 0, Y = 0;
+      for (const g of sd.sgg) { const a = sggStats(g).km2, c = sggCenter(g); A += a; X += a * c.X; Y += a * c.Y; }
+      sd._pos = { lat: toLat(Y / A), lng: toLon(X / A), R: Math.sqrt(A / Math.PI) };
+    }
+    const c = sggCenter(s), p = sd._pos, d = distKm(p.lat, p.lng, c.lat, c.lng);
+    return d < p.R * 0.35 ? `${sd.label} 한가운데` : `${sd.label} ${bearingName(p.lat, p.lng, c.lat, c.lng)}쪽`;
+  }
+  // 시군구 안에서 어디쯤 (성동구 북쪽)
+  function sggPos(s, c) {
+    const sc = sggCenter(s), R = Math.sqrt(sggStats(s).km2 / Math.PI), d = distKm(sc.lat, sc.lng, c.lat, c.lng);
+    return d < R * 0.35 ? `${s.name} 한가운데` : `${s.name} ${bearingName(sc.lat, sc.lng, c.lat, c.lng)}쪽`;
+  }
+  // 여행지(시군구) 단위의 '어디쯤': 가까운 큰 도시 기준 + 시도 안 위치
+  function sggWhereParts(s) {
+    const c = sggCenter(s), lc = localCenter(s);
+    if (lc && lc.hall) {
+      const d = distKm(lc.lat, lc.lng, c.lat, c.lng);
+      return [d < 3 ? `${lc.name} 바로 근처예요` : `${lc.name}에서 ${bearingName(lc.lat, lc.lng, c.lat, c.lng)}쪽으로 ${kmWord(d)}`, ''];
+    }
+    if (s.sido.short === '제주') {   // 제주는 한라산을 기준으로
+      const h = { lat: 33.3617, lng: 126.5292 }, d = distKm(h.lat, h.lng, c.lat, c.lng);
+      return [`한라산 ${bearingName(h.lat, h.lng, c.lat, c.lng)}쪽으로 ${kmWord(d)}`, c.lat > h.lat ? '제주공항이 있는 쪽' : '따뜻한 섬 남쪽'];
+    }
+    const base = s.sido.short === '세종' ? '세종' : s.name.replace(/(시|군)$/, '');
+    const inside = x => { const X = toX(x.lng), Y = toY(x.lat); return inBox(s.bbox, X, Y) && inPolys(s.polys, X, Y); };
+    // 이름난 도시 자신이면(강릉시 등) 가까운 광역시를, 아니면 가까운 기준 도시를 쓴다
+    const self = REF_CITIES.some(x => x.name === base || inside(x));
+    const pool = self ? CITIES.filter(x => MAJOR.has(x.name)) : REF_CITIES;
+    let best = null, bd = Infinity;
+    for (const x of pool) {
+      if (x.name === base || inside(x)) continue;
+      const d = distKm(x.lat, x.lng, c.lat, c.lng);
+      if (d < bd) { bd = d; best = x; }
+    }
+    return [`${best.name}에서 ${bearingName(best.lat, best.lng, c.lat, c.lng)}쪽으로 ${kmWord(bd)}`, sidoPos(s)];
+  }
+
   Object.assign(TD, {
     LON_C, LAT_C, toX, toY, toLon, toLat, REGIONS, METRO, CITIES, RANGES,
     loadWorld, addRings, inPolys, inBox, distKm, bearingName,
     candidates, samplePoint, locate, locateLatLng,
     titleOf, fullTitleOf, addressOf, placeKey, placeInfo, tagsOf, nearestCity, localCenter, whereText, whereParts,
     sggStats, labelPoint, tripOf, polysAreaKm2,
+    dongCandidates, sampleInDong, dongCenter, sggCenter, focus, dongBase, sidoPos, sggPos, touchesSea,
   });
 })();

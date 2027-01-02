@@ -25,7 +25,8 @@
     origin: '서울',      // 도시 이름 또는 {name:'내 위치', lat, lng}
     range: 'any',
     noFerry: false,
-    noRepeat: false,     // 한 번 나온 시군구는 다시 안 나오게
+    noRepeat: false,     // 한 번 나온 곳은 다시 안 나오게
+    unit: 'sgg',         // 'sgg' 여행지(시·군·구) / 'dong' 놀 동네(동·읍)
     history: [],         // {t, lat, lng, title, dong, fav}
     current: null,       // 보여 주는 결과
     currentEntry: null,
@@ -41,10 +42,11 @@
     if (TD.RANGES.some(r => r.id === d.range)) S.range = d.range;
     S.noFerry = !!d.noFerry;
     S.noRepeat = !!d.noRepeat;
+    if (d.unit === 'dong') S.unit = 'dong';
     if (Array.isArray(d.history)) S.history = d.history.filter(h => h && isFinite(h.lat) && isFinite(h.lng));
   }
   function savePrefs() {
-    store.set(KEY, { v: 1, sido: S.sido ? [...S.sido] : null, origin: S.origin, range: S.range, noFerry: S.noFerry, noRepeat: S.noRepeat, history: S.history });
+    store.set(KEY, { v: 1, sido: S.sido ? [...S.sido] : null, origin: S.origin, range: S.range, noFerry: S.noFerry, noRepeat: S.noRepeat, unit: S.unit, history: S.history });
   }
 
   // ───────── 조건 ─────────
@@ -59,7 +61,7 @@
   }
   function opts() {
     const R = rangeObj();
-    return { sido: sidoIdxSet(), origin: R.id === 'any' ? null : originObj(), min: R.min, max: R.max, noFerry: S.noFerry };
+    return { sido: sidoIdxSet(), origin: R.id === 'any' ? null : originObj(), min: R.min, max: R.max, noFerry: S.noFerry, unit: S.unit };
   }
   function applyFilter() {
     const R = rangeObj(), o = originObj();
@@ -69,6 +71,16 @@
     $('c-dist-v').textContent = R.id === 'any' ? '상관없어요' : R.name;
     $('c-island').setAttribute('aria-pressed', String(S.noFerry));
     $('c-island-v').textContent = S.noFerry ? '빼기' : '포함';
+  }
+  // 무엇을 고를지: 여행지(시·군·구) / 놀 동네(동·읍)
+  function applyUnit() {
+    const dong = S.unit === 'dong';
+    $('u-sgg').setAttribute('aria-pressed', String(!dong));
+    $('u-dong').setAttribute('aria-pressed', String(dong));
+    $('hello-t').textContent = dong ? '오늘은 어느 동네에서 놀까요?' : '이번 여행, 어디로 갈까요?';
+    $('hello-s').textContent = dong
+      ? '동네(동·읍) 하나를 콕 골라 줘요. 지역이나 거리를 정해 두면 더 좋아요!'
+      : '고민될 땐 다트를 던져요. 시·군·구 하나를 골라 줄게요!';
   }
   function regionLabel() {
     if (!S.sido) return '전국';
@@ -98,27 +110,38 @@
     if (!map || map.busy() || viewName === 'loading') return;
     const o = opts();
     let list = TD.candidates(world, o);
-    if (S.noRepeat && list.length) {
-      const seen = seenSgg();
-      const fresh = list.filter(s => !seen.has(s));
-      if (!fresh.length) {
-        toast('조건 안의 곳이 모두 한 번씩 나왔어요! 조건을 넓히거나 기록 창에서 ‘다시 안 나오게’를 꺼 보세요.', 5000);
-        return;
+    const allSeen = () => toast(`조건 안의 ${S.unit === 'dong' ? '동네가' : '곳이'} 모두 한 번씩 나왔어요! 조건을 넓히거나 기록 창에서 ‘다시 안 나오게’를 꺼 보세요.`, 5000);
+    let r = null;
+    const aim = [], names = [];
+    if (S.unit === 'dong') {
+      // 놀 동네: 조건 안의 동·읍 가운데 하나를 똑같은 확률로
+      let ds = TD.dongCandidates(world, list, o);
+      if (S.noRepeat && ds.length) {
+        const seen = seenPlaces('dong');
+        ds = ds.filter(d => !seen.has(d));
+        if (!ds.length) { allSeen(); return; }
       }
-      list = fresh;
+      if (!ds.length) { toast('조건에 맞는 동네가 없어요. 지역이나 거리를 바꿔 볼까요?'); return; }
+      const pick = () => ds[(Math.random() * ds.length) | 0];
+      r = TD.sampleInDong(world, pick(), o);
+      for (let i = 0; i < 5; i++) { const p = TD.sampleInDong(world, pick(), o); aim.push([p.X, p.Y]); }
+      for (let i = 0; i < 60; i++) names.push(pick().name);
+    } else {
+      // 여행지: 땅 넓이에 비례해 시군구를 고른다
+      if (S.noRepeat && list.length) {
+        const seen = seenPlaces('sgg');
+        list = list.filter(s => !seen.has(s));
+        if (!list.length) { allSeen(); return; }
+      }
+      r = TD.samplePoint(world, list, o);
+      if (!r) { toast('조건에 맞는 땅이 없어요. 거리나 지역을 바꿔 볼까요?'); return; }
+      for (let i = 0; i < 5; i++) {
+        const p = TD.samplePoint(world, list, o, Math.random, 4000);
+        if (p) aim.push([p.X, p.Y]);
+      }
+      for (let i = 0; i < 60; i++) names.push(TD.titleOf(list[(Math.random() * list.length) | 0]));
     }
-    const r = TD.samplePoint(world, list, o);
-    if (!r) {
-      toast('조건에 맞는 땅이 없어요. 거리나 지역을 바꿔 볼까요?');
-      return;
-    }
-    const aim = [];
-    for (let i = 0; i < 5; i++) {
-      const p = TD.samplePoint(world, list, o, Math.random, 4000);
-      if (p) aim.push([p.X, p.Y]);
-    }
-    const names = [];
-    for (let i = 0; i < 60; i++) names.push(TD.titleOf(list[(Math.random() * list.length) | 0]));
+    TD.focus(world, r, S.unit);
     const b = $('btn-throw').getBoundingClientRect();
     closeCollapse();
     setView('roll');
@@ -155,8 +178,7 @@
   function onResult(r) {
     const entry = addHistory(r);
     showResult(r, entry, 'fresh');
-    const t = `${TD.titleOf(r.sgg)} ${r.dong ? r.dong.name : ''}`;
-    $('live').textContent = `다음 여행지는 ${TD.addressOf(r)}. ${t}에 다트가 꽂혔어요.`;
+    $('live').textContent = `${r.unit === 'dong' ? '오늘 놀 동네는' : '다음 여행지는'} ${TD.addressOf(r)}. 다트가 꽂혔어요.`;
   }
 
   // ───────── 결과 ─────────
@@ -165,8 +187,9 @@
     if (TD.METRO.has(sd.short)) return `${sd.short} ${s.name}`;
     if (sd.short === '전남광주' && s.name.endsWith('구')) return `광주 ${s.name}`;
     if (sd.short === '세종') return '세종';
-    const dup = world.sgg.filter(x => x.name === s.name).length > 1;
     const base = s.name.length > 2 ? s.name.replace(/(시|군)$/, '') : s.name;
+    // 같은 이름(고성군 둘)이나 광역시와 겹치는 이름(경기 광주시 ↔ 광주광역시)은 시도를 붙인다
+    const dup = world.sgg.filter(x => x.name === s.name).length > 1 || TD.METRO.has(base) || base === '광주';
     return dup ? `${sd.label} ${base}` : base;
   }
   function hash(n) { let h = 2166136261; for (const c of String(n)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -184,12 +207,18 @@
     S.mode = mode;
     S.current = r;
     S.currentEntry = entry || null;
-    const title = TD.titleOf(r.sgg);
-    const dongTxt = r.dong ? (r.dong.gu ? `${r.dong.gu} ${r.dong.name}` : r.dong.name) : '';
-    $('res-kicker').textContent = { shared: '친구가 보낸 여행지', history: entry ? `${dateText(entry.t)}에 던진 곳` : '기록', pick: '지도에서 고른 곳' }[mode] || '다음 여행지는';
+    if (!r.unit) TD.focus(world, r, S.unit);
+    const isDong = r.unit === 'dong';
+    const title = isDong ? r.dong.name : TD.titleOf(r.sgg);
+    $('res-kicker').textContent = {
+      shared: isDong ? '친구가 보낸 동네' : '친구가 보낸 여행지',
+      history: entry ? `${dateText(entry.t)}에 던진 곳` : '기록',
+      pick: '지도에서 고른 곳',
+    }[mode] || (isDong ? '오늘 놀 동네는' : '다음 여행지는');
     $('res-title').textContent = title;
-    $('res-dong').textContent = dongTxt;
-    $('res-addr').textContent = TD.addressOf(r);
+    // 여행지: 시도 이름 / 놀 동네: 어느 시군구(구)의 동인지
+    $('res-dong').textContent = isDong ? `${TD.fullTitleOf(r.sgg)}${r.dong.gu ? ` ${r.dong.gu}` : ''}` : r.sgg.sido.name;
+    $('res-addr').textContent = '';
 
     // 한눈에 보기 ① 어디쯤
     const [w1, w2] = TD.whereParts(r).map(t => t.replace('쪽으로 약 ', '쪽 '));
@@ -203,30 +232,41 @@
     // ③ 분위기
     const tags = TD.tagsOf(r);
     $('res-tags').innerHTML = tags.map(t => `<li class="${t.k}">${esc(t.t)}</li>`).join('');
-    // ④ 넓이·구성
-    const st = TD.sggStats(r.sgg);
-    $('g-size').textContent = `약 ${st.km2 >= 100 ? Math.round(st.km2 / 10) * 10 : Math.round(st.km2)}km²`;
-    const seoul = st.km2 / 605;
-    $('g-size2').textContent = `${st.mix} · 서울의 ${seoul >= 0.95 ? `${seoul.toFixed(1)}배` : `1/${Math.max(2, Math.round(1 / seoul))}`}`;
+    // ④ 넓이 (여행지는 읍·면·동 구성과 서울 대비, 놀 동네는 여의도 대비)
+    if (isDong) {
+      const km2 = TD.polysAreaKm2(r.dong.polys);
+      $('g-size-k').textContent = '넓이';
+      $('g-size').textContent = `약 ${km2 < 10 ? km2.toFixed(1) : Math.round(km2)}km²`;
+      $('g-size2').textContent = `여의도(2.9km²)의 ${Math.max(0.1, km2 / 2.9).toFixed(1)}배`;
+    } else {
+      const st = TD.sggStats(r.sgg);
+      $('g-size-k').textContent = '넓이·구성';
+      $('g-size').textContent = `약 ${st.km2 >= 100 ? Math.round(st.km2 / 10) * 10 : Math.round(st.km2)}km²`;
+      const seoul = st.km2 / 605;
+      $('g-size2').textContent = `${st.mix} · 서울의 ${seoul >= 0.95 ? `${seoul.toFixed(1)}배` : `1/${Math.max(2, Math.round(1 / seoul))}`}`;
+    }
 
     const lead = tags.find(t => COMMENTS[t.k]);
     const pool = COMMENTS[lead ? lead.k : 'city'];
     $('res-comment').textContent = pool[hash(`${r.lat.toFixed(3)},${r.lng.toFixed(3)}`) % pool.length];
 
     const info = TD.placeInfo(r.sgg), sn = searchName(r.sgg);
+    const q = isDong ? `${sn} ${TD.dongBase(r.dong.name)}` : sn;   // 검색어
     const naver = q => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}`;
     $('res-spots').innerHTML = info.spots.length
       ? info.spots.map(x => `<li><a href="${naver(`${sn} ${x}`)}" target="_blank" rel="noopener">${esc(x)}</a></li>`).join('')
       : '<li class="none">숨은 여행지예요. 직접 탐험해 봐요!</li>';
     $('res-food').innerHTML = info.food.length
       ? info.food.map(x => `<li><a href="${naver(`${sn} ${x}`)}" target="_blank" rel="noopener">${esc(x)}</a></li>`).join('')
-      : `<li><a href="https://map.kakao.com/?q=${encodeURIComponent(`${sn} ${r.dong ? r.dong.name : ''} 맛집`.replace(/\s+/g, ' '))}" target="_blank" rel="noopener">동네 맛집 찾아보기</a></li>`;
+      : `<li><a href="https://map.kakao.com/?q=${encodeURIComponent(`${q} 맛집`)}" target="_blank" rel="noopener">${isDong ? '동네' : '근처'} 맛집 찾아보기</a></li>`;
 
-    const label = `${title} ${r.dong ? r.dong.name : ''}`.trim().replace(/,/g, ' ');
-    $('l-kakao').href = `https://map.kakao.com/link/map/${encodeURIComponent(label)},${r.lat.toFixed(6)},${r.lng.toFixed(6)}`;
+    // 지도 링크는 대표점(군청·시내 또는 동 가운데)으로
+    const label = (isDong ? `${TD.titleOf(r.sgg)} ${r.dong.name}` : TD.titleOf(r.sgg)).replace(/,/g, ' ');
+    $('l-kakao').href = `https://map.kakao.com/link/map/${encodeURIComponent(label)},${r.c.lat.toFixed(6)},${r.c.lng.toFixed(6)}`;
     $('l-naver').href = `https://map.naver.com/p/search/${encodeURIComponent(TD.addressOf(r))}`;
-    $('l-spots').href = naver(`${sn} 가볼만한곳`);
-    $('l-food').href = `https://map.kakao.com/?q=${encodeURIComponent(`${sn} ${r.dong ? r.dong.name : ''} 맛집`.replace(/\s+/g, ' '))}`;
+    $('l-spots').href = naver(`${q} 가볼만한곳`);
+    $('l-food').href = `https://map.kakao.com/?q=${encodeURIComponent(`${q} 맛집`)}`;
+    $('l-food-t').textContent = isDong ? '동네 맛집' : '맛집 찾기';
     updateFavBtn();
     setView('result');
   }
@@ -239,7 +279,7 @@
 
   // ───────── 기록 ─────────
   function addHistory(r) {
-    const e = { t: Date.now(), lat: +r.lat.toFixed(5), lng: +r.lng.toFixed(5), title: TD.fullTitleOf(r.sgg), dong: r.dong ? r.dong.name : '', fav: false };
+    const e = { t: Date.now(), lat: +r.lat.toFixed(5), lng: +r.lng.toFixed(5), title: TD.fullTitleOf(r.sgg), dong: r.dong ? r.dong.name : '', unit: r.unit || 'sgg', fav: false };
     S.history.unshift(e);
     // 찜은 계속 남기고, 나머지는 최근 60개까지
     let n = 0;
@@ -249,15 +289,16 @@
     return e;
   }
   function entryResult(e) { return TD.locateLatLng(world, e.lat, e.lng); }
-  // 기록에 있는 시군구 (위치 → 시군구 찾기는 한 번만)
-  const sggCache = new Map();
-  function seenSgg() {
+  // 기록에 나온 시군구(여행지) 또는 동(놀 동네). 위치 → 지역 찾기는 한 번만
+  const placeCache = new Map();
+  function seenPlaces(unit) {
     const set = new Set();
     for (const e of S.history) {
+      if (unit === 'dong' && e.unit !== 'dong') continue;
       const k = `${e.lat},${e.lng}`;
-      if (!sggCache.has(k)) { const r = entryResult(e); sggCache.set(k, r ? r.sgg : null); }
-      const g = sggCache.get(k);
-      if (g) set.add(g);
+      if (!placeCache.has(k)) placeCache.set(k, entryResult(e));
+      const r = placeCache.get(k);
+      if (r) set.add(unit === 'dong' ? r.dong : r.sgg);
     }
     return set;
   }
@@ -285,7 +326,7 @@
     $('hist-list').innerHTML = list.map(h => {
       const i = S.history.indexOf(h);
       return `<li class="h-item${h.fav ? ' fav' : ''}">
-        <button class="h-main" type="button" data-show="${i}"><i class="h-dot"></i><span><span class="h-t">${esc(h.title)} ${esc(h.dong)}</span><span class="h-s">${esc(dateText(h.t))}</span></span></button>
+        <button class="h-main" type="button" data-show="${i}"><i class="h-dot"></i><span><span class="h-t">${esc(h.title)}${h.unit === 'dong' && h.dong ? ` ${esc(h.dong)}<span class="h-u">동네</span>` : ''}</span><span class="h-s">${esc(dateText(h.t))}</span></span></button>
         <button class="h-ic" type="button" data-fav="${i}" aria-pressed="${h.fav}" aria-label="${h.fav ? '찜 빼기' : '찜하기'}"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></button>
         <button class="h-ic" type="button" data-del="${i}" aria-label="기록에서 지우기"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </li>`;
@@ -296,6 +337,7 @@
     if (!e) return;
     const r = entryResult(e);
     if (!r) { toast('이 기록의 위치를 찾지 못했어요.'); return; }
+    TD.focus(world, r, e.unit === 'dong' ? 'dong' : 'sgg');
     closeCollapse();
     map.show(r, true);
     showResult(r, e, 'history');
@@ -303,7 +345,7 @@
 
   // ───────── 공유 ─────────
   function shareUrl(r) {
-    const q = `?at=${r.lat.toFixed(5)},${r.lng.toFixed(5)}`;
+    const q = `?at=${r.lat.toFixed(5)},${r.lng.toFixed(5)}${r.unit === 'dong' ? '&u=dong' : ''}`;
     if (NATIVE) return SITE + q;
     if (!WEB || IN_FRAME) return '';
     return `${location.origin}${location.pathname}${q}`;
@@ -311,7 +353,9 @@
   async function share() {
     const r = S.current;
     if (!r) return;
-    const text = `여행다트가 골라 준 다음 여행지는 ${TD.fullTitleOf(r.sgg)} ${r.dong ? r.dong.name : ''}! 🎯`;
+    const text = r.unit === 'dong'
+      ? `여행다트가 골라 준 오늘 놀 동네는 ${TD.fullTitleOf(r.sgg)} ${r.dong.name}! 🎯`
+      : `여행다트가 골라 준 다음 여행지는 ${TD.fullTitleOf(r.sgg)}! 🎯`;
     const url = shareUrl(r);
     if (navigator.share && !IN_FRAME) {
       try { await navigator.share(url ? { title: '여행다트', text, url } : { title: '여행다트', text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -522,12 +566,21 @@
 
     // 기록
     $('btn-history').addEventListener('click', () => { renderHistory(); openSheet($('d-history')); });
+    for (const [id, u] of [['u-sgg', 'sgg'], ['u-dong', 'dong']]) {
+      $(id).addEventListener('click', () => {
+        if (S.unit === u) return;
+        S.unit = u;
+        savePrefs();
+        applyUnit();
+        if (u === 'dong' && !S.sido && S.range === 'any') toast('놀 동네는 지역이나 거리를 정해 두면 가까운 곳이 나와요.', 3600);
+      });
+    }
     $('h-norepeat').checked = S.noRepeat;
     $('h-norepeat').addEventListener('change', e => {
       S.noRepeat = e.target.checked;
       savePrefs();
       refreshHistory();
-      toast(S.noRepeat ? '이제 한 번 나온 시군구는 다시 안 나와요.' : '이제 나왔던 곳도 다시 나올 수 있어요.');
+      toast(S.noRepeat ? '이제 한 번 나온 곳은 다시 안 나와요. (여행지는 시군구, 놀 동네는 동 기준)' : '이제 나왔던 곳도 다시 나올 수 있어요.', 3400);
     });
     for (const [id, f] of [['h-all', 'all'], ['h-fav', 'fav']]) {
       $(id).addEventListener('click', () => {
@@ -582,7 +635,9 @@
       if (map.busy() || viewName === 'loading' || viewName === 'roll') return;
       const r = TD.locateLatLng(world, TD.toLat(Y), TD.toLon(X));
       if (!r) return;
-      if (S.current && S.current.sgg === r.sgg && S.current.dong === r.dong) return;
+      TD.focus(world, r, S.unit);
+      const cur = S.current;
+      if (cur && cur.unit === r.unit && cur.sgg === r.sgg && (r.unit === 'sgg' || cur.dong === r.dong)) return;
       closeCollapse();
       map.show(r, true);
       showResult(r, null, 'pick');
@@ -613,6 +668,7 @@
     buildRegionDialog();
     bind();
     applyFilter();
+    applyUnit();
     refreshHistory();
     setupInstall();
     updateSafe(false);
@@ -623,6 +679,7 @@
     const m = at && at.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
     const r = m ? TD.locateLatLng(world, +m[1], +m[2]) : null;
     if (r) {
+      TD.focus(world, r, new URLSearchParams(location.search).get('u') === 'dong' ? 'dong' : 'sgg');
       map.show(r, false);
       showResult(r, null, 'shared');
     } else {

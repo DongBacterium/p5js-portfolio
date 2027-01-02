@@ -481,6 +481,13 @@ form .sheet-foot { position: sticky; bottom: calc(-1 * max(20px, env(safe-area-i
 .range:has(input:checked) { background: #ffe0ea; box-shadow: 3px 3px 0 var(--ink); }
 .range:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
 
+/* 여행지 / 놀 동네 고르기 */
+.seg.unit { display: flex; width: 100%; margin: 0 0 12px; }
+.seg.unit .seg-b { flex: 1; min-height: 44px; font-size: 17px; }
+.seg.unit small { font: 700 12px/1 var(--body); opacity: 0.7; margin-left: 2px; }
+.dock.collapsed .seg.unit { display: none; }
+.res-addr:empty { display: none; }
+.h-u { display: inline-block; vertical-align: 2px; margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: var(--lilac); font: 700 12px/1.4 var(--body); }
 .seg { display: inline-flex; gap: 4px; padding: 4px; border: 2px solid var(--ink); border-radius: 999px; margin: 6px 0 10px; }
 .seg-b { min-height: 38px; padding: 4px 14px; border: 0; border-radius: 999px; background: none; font: 16px/1 var(--display); }
 .seg-b[aria-pressed=true] { background: var(--ink); color: #fff; }

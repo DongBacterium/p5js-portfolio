@@ -61,14 +61,18 @@
     </section>
 
     <section class="view" id="v-idle" hidden>
-      <h1 class="hello"><strong>이번 여행, 어디로 갈까요?</strong>
-        <span>고민될 땐 다트를 던져요. 지도가 대신 골라 줄게요!</span></h1>
+      <div class="seg unit" role="group" aria-label="무엇을 고를까요">
+        <button type="button" class="seg-b" id="u-sgg" aria-pressed="true">여행지 <small>시·군·구</small></button>
+        <button type="button" class="seg-b" id="u-dong" aria-pressed="false">놀 동네 <small>동</small></button>
+      </div>
+      <h1 class="hello"><strong id="hello-t">이번 여행, 어디로 갈까요?</strong>
+        <span id="hello-s">고민될 땐 다트를 던져요. 시·군·구 하나를 골라 줄게요!</span></h1>
       <div class="conds" role="group" aria-label="던지기 조건">
         <button class="cond" id="c-region" type="button"><span class="cond-k">지역</span><span class="cond-v" id="c-region-v">전국</span></button>
         <button class="cond" id="c-dist" type="button"><span class="cond-k" id="c-dist-k">거리</span><span class="cond-v" id="c-dist-v">상관없어요</span></button>
         <button class="cond" id="c-island" type="button" aria-pressed="false"><span class="cond-k">작은 섬</span><span class="cond-v" id="c-island-v">포함</span></button>
       </div>
-      <p class="hint">궁금한 곳은 지도를 눌러 보세요. 그 동네 정보를 한눈에 보여 줘요.</p>
+      <p class="hint">궁금한 곳은 지도를 눌러 보세요. 그곳 정보를 한눈에 보여 줘요.</p>
       <p class="stats" id="stats" hidden></p>
     </section>
 
@@ -90,7 +94,7 @@
         <div class="g g-where"><dt>어디쯤</dt><dd id="g-where"></dd><dd class="g-sub" id="g-where2"></dd></div>
         <div class="g g-trip" id="g-trip-box"><dt><span id="g-trip-k">가는 길</span><button class="g-edit" type="button" id="g-trip-edit" aria-label="출발지 바꾸기">바꾸기</button></dt><dd id="g-trip"></dd><dd class="g-sub" id="g-trip2"></dd></div>
         <div class="g g-mood"><dt>분위기</dt><dd><ul class="tags" id="res-tags"></ul></dd></div>
-        <div class="g g-size"><dt>넓이·구성</dt><dd id="g-size"></dd><dd class="g-sub" id="g-size2"></dd></div>
+        <div class="g g-size"><dt id="g-size-k">넓이·구성</dt><dd id="g-size"></dd><dd class="g-sub" id="g-size2"></dd></div>
       </dl>
       <div class="gl-box">
         <div class="gl"><h3>가 볼 곳</h3><ul class="chips" id="res-spots"></ul></div>
@@ -103,14 +107,14 @@
       <div class="res-more" id="res-more">
         <nav class="links" aria-label="더 찾아보기">
           <a id="l-spots" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>가볼만한 곳</a>
-          <a id="l-food" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>근처 맛집</a>
+          <a id="l-food" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><span id="l-food-t">맛집 찾기</span></a>
         </nav>
         <div class="res-actions">
           <button class="pill" id="btn-fav" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span id="btn-fav-t">찜하기</span></button>
           <button class="pill" id="btn-share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share"/></svg>공유하기</button>
           <button class="pill" id="btn-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg>조건 바꾸기</button>
         </div>
-        <p class="res-note">가는 길은 직선거리로 어림한 시간이고, 추천은 참고용이에요. 떠나기 전에 길 찾기와 운영 시간을 꼭 확인하세요. 지도에서 다른 곳을 누르면 그곳 정보도 볼 수 있어요.</p>
+        <p class="res-note">가는 길은 군청·시내(놀 동네는 그 동 가운데)까지 직선거리로 어림한 시간이고, 추천은 참고용이에요. 떠나기 전에 길 찾기와 운영 시간을 꼭 확인하세요. 지도에서 다른 곳을 누르면 그곳 정보도 볼 수 있어요.</p>
       </div>
     </article>
   </div>
@@ -162,7 +166,7 @@
       <button type="button" class="seg-b" id="h-all" aria-pressed="true">전체</button>
       <button type="button" class="seg-b" id="h-fav" aria-pressed="false">찜한 곳만</button>
     </div>
-    <label class="switch"><input type="checkbox" id="h-norepeat"><span>한 번 나온 시·군·구는 다시 안 나오게</span></label>
+    <label class="switch"><input type="checkbox" id="h-norepeat"><span>한 번 나온 곳은 다시 안 나오게</span></label>
     <ol class="hist" id="hist-list"></ol>
     <p class="empty" id="hist-empty" hidden>아직 던진 기록이 없어요.<br>첫 다트를 던져 볼까요?</p>
     <footer class="sheet-foot">
@@ -178,9 +182,10 @@
     <header class="sheet-head"><h2 id="d-info-h">여행다트 사용법</h2>
       <button class="x" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></header>
     <ol class="steps">
+      <li><b>무엇을 고를지</b><span>여행 갈 곳은 ‘여행지’(시·군·구), 오늘 놀 곳은 ‘놀 동네’(동·읍)를 골라요.</span></li>
       <li><b>조건 고르기</b><span>지역, 출발지에서의 거리, 작은 섬 포함 여부를 골라요. 안 골라도 괜찮아요.</span></li>
-      <li><b>다트 던지기</b><span>버튼을 누르거나 스페이스 키를 눌러요. 남한 땅 어디든 넓이에 비례해 공평하게 떨어져요.</span></li>
-      <li><b>떠나기</b><span>떨어진 읍·면·동과 가 볼 만한 곳을 보고, 카카오맵이나 네이버 지도로 바로 찾아봐요.</span></li>
+      <li><b>다트 던지기</b><span>버튼을 누르거나 스페이스 키를 눌러요. 여행지는 땅 넓이에 비례해, 놀 동네는 어느 동네나 똑같은 확률로 골라요.</span></li>
+      <li><b>떠나기</b><span>나온 곳의 정보와 가 볼 만한 곳을 보고, 카카오맵이나 네이버 지도로 바로 찾아봐요.</span></li>
     </ol>
     <p class="tip">지도는 두 손가락으로 벌리거나 두 번 탭해서 확대하고, 끌어서 움직일 수 있어요. 지도 위 작은 핀을 누르면 그때 던진 곳을 다시 보여 줘요.</p>
 
@@ -200,7 +205,7 @@
       <p>넓이와 가는 시간은 지도로 어림한 값이에요. 갯벌이 넓은 섬 지역은 넓이가 실제보다 조금 크게 나올 수 있어요.</p>
       <p>‘작은 섬 빼기’는 다리나 방조제로 이어지지 않은, 배를 타야 하는 섬을 빼 줘요. 제주도 본섬은 남겨 둬요.</p>
       <p>여행다트는 아무 정보도 서버로 보내지 않아요. 던진 기록과 설정은 이 기기 브라우저에만 저장되고, ‘내 위치’는 거리 계산에만 쓰여요. <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
-      <p class="small">글꼴: 주아(Jua), Pretendard — SIL Open Font License · 버전 <span id="ver">1.2.0</span></p>
+      <p class="small">글꼴: 주아(Jua), Pretendard — SIL Open Font License · 버전 <span id="ver">1.3.0</span></p>
     </section>
   </div>
 </dialog>

@@ -124,8 +124,11 @@
     }
 
     zoomViewFor(r) {
-      const b = r.sgg.bbox, m = this.safe;
-      const bw = Math.max(b[2] - b[0], 0.03), bh = Math.max(b[3] - b[1], 0.03);
+      const m = this.safe;
+      // 놀 동네(동 단위)는 그 동과 둘레 동네가 보이게, 여행지는 시군구 전체가 보이게
+      const dongUnit = r.unit === 'dong' && r.dong;
+      const b = dongUnit ? r.dong.bbox : r.sgg.bbox, pad = dongUnit ? 2.6 : 1;
+      const bw = Math.max((b[2] - b[0]) * pad, 0.03), bh = Math.max((b[3] - b[1]) * pad, 0.03);
       const s = clamp(Math.min((m.w * 0.55) / bw, (m.h * 0.5) / bh), this.OV.s * 2.4, this.OV.s * 26);
       let cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
       // 핀과 이름표가 화면 안에 잘 들어오도록 핀 쪽으로 당긴다 (이름표가 위에 있으니 약간 아래로)
@@ -217,7 +220,7 @@
 
     makeRes(r, at) {
       const sggPath = TD.addRings(new Path2D(), r.sgg.polys);
-      const dongPath = r.dong ? TD.addRings(new Path2D(), r.dong.polys) : null;
+      const dongPath = r.unit === 'dong' && r.dong ? TD.addRings(new Path2D(), r.dong.polys) : null;
       return { r, at, sggPath, dongPath, impactAt: at };
     }
 
@@ -421,8 +424,8 @@
       label('북한', toX(126.9), toY(38.55), Math.round(12 * u), 'rgba(42,36,64,0.45)');
 
       const zoomed = s > this.OV.s * 1.8;
-      // 고른 시군구 안의 읍·면·동 이름
-      if (this.res && zoomed) {
+      // 놀 동네: 고른 시군구 안의 다른 동 이름
+      if (this.res && zoomed && this.res.r.unit === 'dong') {
         const fs = Math.round(11.5 * u);
         ctx.font = `${fs}px ${FONT}`;
         for (const d of this.res.r.sgg.dongs) {
@@ -700,7 +703,7 @@
     drawTag(ctx, x, y, k, r) {
       const u = this.u, a = clamp((k - 0.25) / 0.3, 0, 1);
       if (a <= 0) return;
-      const txt = `${TD.titleOf(r.sgg)} ${r.dong ? r.dong.name : ''}`.trim();
+      const txt = r.unit === 'dong' && r.dong ? `${TD.titleOf(r.sgg)} ${r.dong.name}` : TD.titleOf(r.sgg);
       ctx.save();
       ctx.font = `${Math.round(15 * u)}px ${FONT}`;
       const w = ctx.measureText(txt).width + 22 * u, h = 30 * u;
